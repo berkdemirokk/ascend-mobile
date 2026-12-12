@@ -43,6 +43,51 @@ def get(path, token):
     return r.status_code, r.json() if r.text else {}
 
 
+def wait_for_submitted_build(token, version, number, attempts=12, fetch=get, sleep=time.sleep):
+    """Wait for Apple to expose an exact build, without passing on an unavailable one."""
+    path = (
+        f"/builds?filter[app]={APP_ID}&sort=-uploadedDate"
+        "&include=preReleaseVersion&limit=50"
+    )
+    for attempt in range(1, attempts + 1):
+        code, data = fetch(path, token)
+        if code != 200:
+            raise RuntimeError(f"Build lookup unavailable (HTTP {code})")
+
+        included = {
+            (item.get("type"), item.get("id")): item
+            for item in data.get("included", [])
+        }
+        pending = "not visible yet"
+        for candidate in data.get("data", []):
+            attrs = candidate.get("attributes", {})
+            rel = candidate.get("relationships", {}).get("preReleaseVersion", {})
+            rel_data = rel.get("data") or {}
+            pre = included.get((rel_data.get("type"), rel_data.get("id")), {})
+            if str(attrs.get("version")) != number or (
+                str(pre.get("attributes", {}).get("version")) != version
+            ):
+                continue
+            state = attrs.get("processingState")
+            if attrs.get("expired") or state not in ("VALID", "PROCESSING"):
+                raise RuntimeError(
+                    f"Build {version} ({number}) is not a valid, unexpired TestFlight "
+                    f"build: processing={state}, expired={attrs.get('expired')}"
+                )
+            if state == "VALID":
+                return candidate
+            pending = "still processing"
+            break
+
+        if attempt == attempts:
+            raise RuntimeError(
+                f"Build {version} ({number}) is {pending} after {attempts} checks. "
+                "Check App Store Connect processing status before rebuilding or resubmitting."
+            )
+        print(f"  … Build {version} ({number}) is {pending} ({attempt}/{attempts}); retrying in 30s", flush=True)
+        sleep(30)
+
+
 def print_subscription_details(subscription, token):
     sub_id = subscription["id"]
     attributes = subscription["attributes"]
@@ -146,55 +191,25 @@ def main():
     # numeric upload/build number lives in the build resource's `version`
     # attribute. Fetch recent builds and match both values locally so a
     # misleading empty filtered response cannot hide a processed build.
-    code, data = get(
-        f"/builds?filter[app]={APP_ID}&sort=-uploadedDate"
-        "&include=preReleaseVersion&limit=50",
-        token,
+    build = wait_for_submitted_build(token, EXPECTED_VERSION, EXPECTED_BUILD)
+    ba = build["attributes"]
+    print(
+        f"  ✓ Build {EXPECTED_BUILD}: processing={ba.get('processingState')} "
+        f"| expired={ba.get('expired')} | uploaded={ba.get('uploadedDate')}"
     )
-    if code == 200:
-        included = {
-            (item.get("type"), item.get("id")): item
-            for item in data.get("included", [])
-        }
-        builds = []
-        for candidate in data.get("data", []):
-            attrs = candidate.get("attributes", {})
-            rel = candidate.get("relationships", {}).get("preReleaseVersion", {})
-            rel_data = rel.get("data") or {}
-            pre = included.get((rel_data.get("type"), rel_data.get("id")), {})
-            pre_version = pre.get("attributes", {}).get("version")
-            if str(attrs.get("version")) == str(EXPECTED_BUILD) and (
-                str(pre_version) == EXPECTED_VERSION
-            ):
-                builds.append(candidate)
-        if builds:
-            build = builds[0]
-            ba = build["attributes"]
-            if ba.get("processingState") != "VALID" or ba.get("expired"):
-                raise RuntimeError(f"Build {EXPECTED_BUILD} is not a valid, unexpired TestFlight build: {ba.get('processingState')}")
-            print(
-                f"  ✓ Build {EXPECTED_BUILD}: processing={ba.get('processingState')} "
-                f"| expired={ba.get('expired')} | uploaded={ba.get('uploadedDate')}"
-            )
-            code2, groups_data = get(
-                f"/builds/{build['id']}/betaGroups?limit=200", token
-            )
-            if code2 == 200:
-                groups = groups_data.get("data", [])
-                group_names = [
-                    item.get("attributes", {}).get("name", item.get("id", "unknown"))
-                    for item in groups
-                ]
-                if groups:
-                    print(f"    ✓ TestFlight groups: {', '.join(group_names)}")
-                else:
-                    print("    ⚠ Build is not assigned to any TestFlight group")
-            else:
-                print(f"    ⚠ TestFlight group lookup unavailable (HTTP {code2})")
+    code2, groups_data = get(f"/builds/{build['id']}/betaGroups?limit=200", token)
+    if code2 == 200:
+        groups = groups_data.get("data", [])
+        group_names = [
+            item.get("attributes", {}).get("name", item.get("id", "unknown"))
+            for item in groups
+        ]
+        if groups:
+            print(f"    ✓ TestFlight groups: {', '.join(group_names)}")
         else:
-            raise RuntimeError(f"Build {EXPECTED_VERSION} ({EXPECTED_BUILD}) is not visible yet")
+            print("    ⚠ Build is not assigned to any TestFlight group")
     else:
-        raise RuntimeError(f"Build lookup unavailable (HTTP {code})")
+        print(f"    ⚠ TestFlight group lookup unavailable (HTTP {code2})")
 
     # 4) Store version status
     print("\n=== 4. App Store version ===")

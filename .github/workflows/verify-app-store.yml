@@ -78,6 +78,7 @@ jobs:
           if [ "$DIAGNOSE_CRASHES" = "true" ]; then
             python3 scripts/diagnose_asc_crashes.py
           else
+            python3 -m unittest discover -s scripts -p test_verify_asc.py
             python3 scripts/verify_asc.py
           fi
 
