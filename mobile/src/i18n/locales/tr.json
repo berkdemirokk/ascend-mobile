@@ -1,5 +1,6 @@
 {
   "common": {
+    "storeBusy": "Mağaza işlemi devam ediyor. Lütfen bekle.",
     "quizSaveError": "Yanıt kaydedilemedi. Lütfen tekrar dene.",
     "linkUnavailable": "Bağlantı açılamadı. Tarayıcında şu adresi açabilirsin:",
     "continue": "Devam",

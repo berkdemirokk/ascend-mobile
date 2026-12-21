@@ -196,6 +196,27 @@ const main = async () => {
   assert(unlockedResult.status === 'unlocked', 'active purchase must unlock premium');
   assert(purchasedPackage === monthly, 'monthly purchase selected the wrong package');
 
+  let sheetCalls = 0;
+  const guarded = createPurchaseOperations({
+    getOfferings: async () => ({ availablePackages: [yearly, monthly] }),
+    ensureReady: async () => ({
+      purchasePackage: async () => {
+        sheetCalls++;
+        throw Object.assign(new Error('cancelled'), { userCancelled: true });
+      },
+      restorePurchases: async () => { sheetCalls++; return activeCustomer; },
+    }),
+    entitlementId,
+  });
+  const purchase = guarded.purchasePremium();
+  const overlaps = await Promise.allSettled([guarded.purchasePremium(), guarded.restorePurchases()]);
+  assert(overlaps.every(r => r.status === 'rejected' && r.reason.code === 'ASCEND_STORE_BUSY'),
+    'double purchase and overlapping restore should be blocked');
+  assert((await purchase).status === 'cancelled' && sheetCalls === 1, 'one native purchase sheet');
+  const restore = guarded.restorePurchases();
+  await assertRejects(() => guarded.purchasePremium(), /already in progress/, 'purchase during restore');
+  assert(await restore && sheetCalls === 2, 'can restore after cancelled purchase');
+
   const pending = createPurchaseOperations({
     getOfferings: async () => ({ availablePackages: [monthly] }),
     ensureReady: async () => ({ purchasePackage: async () => ({ customerInfo: inactiveCustomer }) }),

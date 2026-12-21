@@ -7,26 +7,47 @@ export const hasActiveEntitlement = (customerInfo, entitlementId) => (
 const PURCHASE_TIMEOUT_MS = 180000;
 const RESTORE_TIMEOUT_MS = 45000;
 
-const withOperationTimeout = (promise, ms, label) => (
-  Promise.race([
-    promise,
-    new Promise((_, reject) => {
-      setTimeout(() => {
-        const error = new Error(`${label} timed out`);
-        error.code = 'ASCEND_PURCHASE_TIMEOUT';
-        reject(error);
-      }, ms);
-    }),
-  ])
-);
+const withOperationTimeout = async (promise, ms, label) => {
+  let timer;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise((_, reject) => {
+        timer = setTimeout(() => {
+          const error = new Error(`${label} timed out`);
+          error.code = 'ASCEND_PURCHASE_TIMEOUT';
+          reject(error);
+        }, ms);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+};
 
 export const createPurchaseOperations = ({
   getOfferings,
   ensureReady,
   entitlementId,
   unavailableMessage = 'Purchases service is unavailable',
-}) => ({
-  purchasePremium: async (period = 'monthly') => {
+}) => {
+  // Screen state can lag a second tap, including a restore from Settings.
+  let busy = false;
+  const exclusive = (operation) => async (...args) => {
+    if (busy) {
+      const error = new Error('Store operation already in progress');
+      error.code = 'ASCEND_STORE_BUSY';
+      throw error;
+    }
+    busy = true;
+    try {
+      return await operation(...args);
+    } finally {
+      busy = false;
+    }
+  };
+
+  const purchasePremium = exclusive(async (period = 'monthly') => {
     try {
       const offering = await getOfferings();
       if (!offering?.availablePackages?.length) {
@@ -54,9 +75,9 @@ export const createPurchaseOperations = ({
       if (error?.userCancelled) return { status: 'cancelled' };
       throw error;
     }
-  },
+  });
 
-  restorePurchases: async () => {
+  const restorePurchases = exclusive(async () => {
     const purchases = await ensureReady();
     if (!purchases) throw new Error(unavailableMessage);
     const customerInfo = await withOperationTimeout(
@@ -65,5 +86,7 @@ export const createPurchaseOperations = ({
       'restore',
     );
     return hasActiveEntitlement(customerInfo, entitlementId);
-  },
-});
+   });
+
+  return { purchasePremium, restorePurchases };
+};

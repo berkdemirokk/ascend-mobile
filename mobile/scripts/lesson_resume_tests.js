@@ -130,6 +130,16 @@ async function trial(answer, mode) {
   assert.equal(h.state.totalXP, correct ? 25 + PERFECT_LESSON_BONUS_XP : 20);
   assert.equal(h.state.hearts, correct ? 3 : 2);
   assert(!h.state.quizCheckpoints?.[h.route.params.lessonId]);
+  // Relaunch before the ordinary 600 ms save timer, without a background event.
+  const { lessonId, pathId } = h.completions[0];
+  const xp = h.state.totalXP;
+  await settle();
+  close();
+  h = await open(disk);
+  assert.equal(h.state.totalXP, xp, 'completion must survive an immediate restart');
+  assert.deepEqual(h.state.pathProgress[pathId].completed, [lessonId]);
+  assert(!h.state.quizCheckpoints?.[lessonId]);
+  assert.equal(h.state.hearts, correct ? 3 : 2);
   close();
 }
 

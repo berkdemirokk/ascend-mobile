@@ -1,5 +1,6 @@
 {
   "common": {
+    "storeBusy": "A store request is already in progress. Please wait.",
     "quizSaveError": "Your answer could not be saved. Please try again.",
     "linkUnavailable": "Could not open the link. Open this address in your browser:",
     "continue": "Continue",

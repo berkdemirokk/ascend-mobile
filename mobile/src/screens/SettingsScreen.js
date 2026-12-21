@@ -361,6 +361,10 @@ export default function SettingsScreen({ navigation }) {
         );
       }
     } catch (e) {
+      if (e?.code === 'ASCEND_STORE_BUSY') {
+        Alert.alert(t('common.storeBusy', 'Mağaza işlemi devam ediyor. Lütfen bekle.'));
+        return;
+      }
       Alert.alert(
         t('common.error', 'Hata'),
         t(

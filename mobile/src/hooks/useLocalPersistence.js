@@ -25,6 +25,7 @@ export function useLocalPersistence({ state, dispatch, appReducer }) {
   const savingAnswer = useRef(false);
   const deferredFlush = useRef(false);
   const saveTimerRef = useRef(null);
+  const lastRewardRef = useRef(null);
   const latestStateRef = useRef(state);
   const canPersistRef = useRef(false);
 
@@ -122,6 +123,13 @@ export function useLocalPersistence({ state, dispatch, appReducer }) {
   useEffect(() => {
     if (!state._loaded || !canPersistRef.current) return;
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    // Commit completion and the cleared quiz together before the usual debounce.
+    const completed = state._lessonReward && state._lessonReward !== lastRewardRef.current;
+    lastRewardRef.current = state._lessonReward;
+    if (completed) {
+      flushSaveNow();
+      return;
+    }
     saveTimerRef.current = setTimeout(flushSaveNow, 600);
     return () => {
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
