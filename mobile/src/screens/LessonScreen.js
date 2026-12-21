@@ -794,6 +794,7 @@ export default function LessonScreen({ navigation, route }) {
 
   const renderQuiz = () => (
     <QuizPhase
+      key={quizIndex}
       currentQuestion={currentQuestion}
       quizIndex={quizIndex}
       quizLength={quiz.length}

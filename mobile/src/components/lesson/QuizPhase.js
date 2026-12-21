@@ -1,4 +1,5 @@
-import { View, Text, ScrollView, StyleSheet } from 'react-native';
+import { useRef } from 'react';
+import { AccessibilityInfo, View, Text, ScrollView, StyleSheet } from 'react-native';
 import { AccessibleTouchableOpacity as TouchableOpacity } from '../AccessibleControls';
 import { MaterialIcons } from '@react-native-vector-icons/material-icons/static';
 import { useTranslation } from 'react-i18next';
@@ -15,18 +16,33 @@ export function QuizPhase({
   proTip = null,
 }) {
   const { t } = useTranslation();
+  const scroll = useRef(null);
+  const feedbackShown = useRef(false);
   if (!currentQuestion) return null;
 
   const letters = ['A', 'B', 'C', 'D'];
 
+  const correct = selectedAnswer === currentQuestion.correct;
+  const solution = correct
+    ? t('lesson.correctAnswer', 'Evet, tam olarak bu')
+    : t('lesson.solution', 'Doğru cevap') + ' · ' + letters[currentQuestion.correct];
+  const answer = currentQuestion.options[currentQuestion.correct];
+
+  const showFeedback = ({ nativeEvent }) => {
+    if (feedbackShown.current) return;
+    feedbackShown.current = true;
+    scroll.current?.scrollTo({ y: Math.max(0, nativeEvent.layout.y - 24), animated: false });
+    AccessibilityInfo.announceForAccessibility([solution, answer, currentQuestion.explain].filter(Boolean).join('. '));
+  };
+
   return (
-    <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+    <ScrollView ref={scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <View style={styles.stepChip}>
         <Text style={styles.stepChipText}>
           {t('lesson.quiz', 'QUIZ')} — {quizIndex + 1}/{quizLength}
         </Text>
       </View>
-      <Text style={[styles.title, { marginTop: 16 }]}>{currentQuestion.q}</Text>
+      <Text accessibilityRole="header" style={[styles.title, { marginTop: 16 }]}>{currentQuestion.q}</Text>
       <Text style={styles.questionSubtitle}>
         {t('lesson.quizHint', 'Doğru olduğunu düşündüğün cevabı seç.')}
       </Text>
@@ -70,6 +86,7 @@ export function QuizPhase({
               activeOpacity={0.85}
               disabled={revealed}
               accessibilityRole="radio"
+              accessibilityLabel={[letters[idx], opt, showCorrect && t('lesson.solution', 'Doğru cevap')].filter(Boolean).join(', ')}
               accessibilityState={{ checked: isSelected, selected: isSelected }}
             >
               <View style={letterBoxStyle}>
@@ -97,8 +114,9 @@ export function QuizPhase({
         })}
       </View>
 
-      {revealed && currentQuestion.explain && (
+      {revealed && (
         <View
+          onLayout={showFeedback}
           style={[
             styles.explainBox,
             selectedAnswer === currentQuestion.correct
@@ -128,12 +146,11 @@ export function QuizPhase({
                   : styles.explainLabelLearn,
               ]}
             >
-              {selectedAnswer === currentQuestion.correct
-                ? t('lesson.explainCorrect', 'NEDEN DOĞRU')
-                : t('lesson.explainWrong', 'AÇIKLAMA')}
+              {solution}
             </Text>
           </View>
-          <Text style={styles.explainText}>{currentQuestion.explain}</Text>
+          <Text style={styles.solution}>{answer}</Text>
+          {currentQuestion.explain ? <Text style={styles.explainText}>{currentQuestion.explain}</Text> : null}
 
           {teachingPages[1] ? (
             <View style={styles.quizDepthSection}>
@@ -260,7 +277,14 @@ const styles = StyleSheet.create({
     gap: 6,
     marginBottom: 6,
   },
+  solution: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: LT.onSurface,
+    marginBottom: 6,
+  },
   explainLabel: {
+    flex: 1,
     fontSize: 11,
     fontWeight: '900',
     letterSpacing: 1.2,
@@ -272,7 +296,7 @@ const styles = StyleSheet.create({
     color: LT.primaryContainer,
   },
   explainText: {
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: '500',
     color: LT.onSurface,
     lineHeight: 18,

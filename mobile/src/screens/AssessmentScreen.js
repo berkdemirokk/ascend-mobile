@@ -18,6 +18,7 @@ import {
   StyleSheet,
   ScrollView,
   StatusBar,
+  useWindowDimensions,
 } from 'react-native';
 import {
   AccessibleTouchableOpacity as TouchableOpacity,
@@ -35,6 +36,7 @@ import {
 } from '../data/assessment';
 
 export default function AssessmentScreen({ route, navigation }) {
+  const { fontScale } = useWindowDimensions();
   const { t } = useTranslation();
   // mode: 'baseline' (no callback wanted — onboarding handles it) or
   // 'post' (we write to AppContext via addAssessment + replace into
@@ -150,27 +152,26 @@ export default function AssessmentScreen({ route, navigation }) {
               {Array.from({ length: ASSESSMENT_MAX_PER_DIM }, (_, i) => i + 1).map(
                 (v) => {
                   const isSelected = scores[dim.id] === v;
-                  const isUnder = scores[dim.id] >= v;
                   return (
                     <Pressable
                       key={v}
                       onPress={() => setScore(dim.id, v)}
                       accessibilityRole="radio"
-                      accessibilityState={{ selected: isSelected }}
+                      accessibilityState={{ checked: isSelected, selected: isSelected }}
                       accessibilityLabel={`${t(
                         dim.labelKey,
                         dim.labelFallback,
                       )}: ${v}/${ASSESSMENT_MAX_PER_DIM}`}
                       style={[
                         styles.scaleDot,
-                        isUnder && { backgroundColor: dim.color },
+                        fontScale > 1.5 && { width: '47%' },
                         isSelected && styles.scaleDotSelected,
                       ]}
                     >
                       <Text
                         style={[
                           styles.scaleNum,
-                          isUnder && { color: '#fff' },
+                          isSelected && { color: LT.onPrimary },
                         ]}
                       >
                         {v}
@@ -226,12 +227,13 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   closeBtn: {
-    width: 40,
-    height: 40,
+    width: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
   },
   eyebrow: {
+    flex: 1,
     fontSize: 11,
     fontWeight: '900',
     letterSpacing: 1.6,
@@ -294,11 +296,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'space-between',
-    rowGap: 6,
+    gap: 6,
   },
   scaleDot: {
     width: '18%',
-    height: 44,
+    minWidth: 44,
+    minHeight: 44,
+    paddingVertical: 6,
     borderRadius: 8,
     backgroundColor: LT.surfaceContainer,
     borderWidth: 1,
@@ -307,11 +311,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   scaleDotSelected: {
-    borderColor: LT.onSurface,
-    borderWidth: 2,
+    backgroundColor: LT.primary,
+    borderColor: LT.primary,
   },
   scaleNum: {
-    fontSize: 11,
+    fontSize: 16,
     fontWeight: '800',
     color: LT.onSurfaceVariant,
   },
@@ -326,6 +330,8 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   submitText: {
+    flexShrink: 1,
+    textAlign: 'center',
     fontSize: 13,
     fontWeight: '900',
     letterSpacing: 0.6,

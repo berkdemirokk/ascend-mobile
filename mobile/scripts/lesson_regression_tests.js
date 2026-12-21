@@ -21,6 +21,7 @@ function createLessonHarness({ isPremium = false, isInGracePeriod = false, hasQu
   const slots = [];
   const pendingEffects = [];
   const completions = [];
+  const announcements = [];
   const timers = [];
   const navigations = [];
   const paywallChecks = [];
@@ -72,6 +73,7 @@ function createLessonHarness({ isPremium = false, isInGracePeriod = false, hasQu
     react: hooks,
     'react/jsx-runtime': require('react/jsx-runtime'),
     'react-native': {
+      AccessibilityInfo: { announceForAccessibility: text => announcements.push(text) },
       View: 'View', Text: 'Text', ScrollView: 'ScrollView', StatusBar: 'StatusBar',
       StyleSheet: { create: value => value }, Alert: { alert: noop },
       Animated: { Value: AnimatedValue, View: 'AnimatedView', timing: animation, spring: animation, sequence: animation },
@@ -150,7 +152,7 @@ function createLessonHarness({ isPremium = false, isInGracePeriod = false, hasQu
     return tree;
   }
   return {
-    render, route, state, completions, timers, navigations, paywallChecks, QuizPhase,
+    render, route, state, announcements, completions, timers, navigations, paywallChecks, QuizPhase,
     heartLosses: () => heartLosses,
     hookCancellations: () => hookCancellations,
   };
@@ -168,7 +170,8 @@ const celebrationContinue = tree => elements(tree).find(node => node.type === 'T
 function quiz(harness) {
   const element = find(harness.render(), harness.QuizPhase);
   assert(element, 'Quiz should be visible');
-  return { element, choices: elements(harness.QuizPhase(element.props)).filter(node => node.props.accessibilityRole === 'radio') };
+  const tree = harness.QuizPhase(element.props);
+  return { element, tree, choices: elements(tree).filter(node => node.props.accessibilityRole === 'radio') };
 }
 
 async function main() {
@@ -179,10 +182,19 @@ async function main() {
     assert.equal(cta(h.render()).props.disabled, true, 'Continue is blocked until an answer is selected');
     quiz(h).choices[1].props.onPress();
     assert.equal(quiz(h).element.props.selectedAnswer, 1);
-    assert(quiz(h).choices.every(node => node.props.disabled));
+    const result = quiz(h);
+    assert(result.choices.every(node => node.props.disabled));
+    const offsets = [];
+    result.tree.props.ref.current = { scrollTo: opts => offsets.push(opts.y) };
+    const feedback = elements(result.tree).find(node => node.props.onLayout);
+    for (const y of [420, 430]) feedback.props.onLayout({ nativeEvent: { layout: { y } } });
+    assert.deepEqual(offsets, [396], 'Show feedback once without stealing subsequent scrolls');
+    assert.equal(h.announcements.length, 1);
+    assert(h.announcements[0].includes(question.explain));
     quiz(h).element.props.handleSelectAnswer(0); // A repeated event must not alter the revealed answer.
     assert.equal(quiz(h).element.props.selectedAnswer, 1);
     cta(h.render()).props.onPress();
+    assert.notEqual(quiz(h).element.key, result.element.key, 'Next question starts with a fresh scroll view');
     assert.equal(quiz(h).element.props.quizIndex, 1);
     assert.equal(quiz(h).element.props.selectedAnswer, null);
     assert.equal(quiz(h).element.props.revealed, false);
