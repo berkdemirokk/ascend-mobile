@@ -60,7 +60,7 @@ export function AppProvider({ children }) {
 
   // Modularized Domain Hooks
   useHeartsSync({ state, dispatch });
-  useLocalPersistence({ state, dispatch });
+  const { saveQuizAnswer } = useLocalPersistence({ state, dispatch, appReducer });
   useCloudSync({
     state,
     dispatch,
@@ -344,6 +344,7 @@ export function AppProvider({ children }) {
     deleteAccount,
     setActivePath,
     completePathLesson,
+    saveQuizAnswer,
     loseHeart,
     refillHearts,
     gainHeart,

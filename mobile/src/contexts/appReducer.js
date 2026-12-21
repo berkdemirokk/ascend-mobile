@@ -270,6 +270,7 @@ export function appReducer(state, action) {
         lessonHistory: {},
         unlockedAchievements: [],
         pathProgress: {},
+        quizCheckpoints: {},
         _streakLostInfo: null,
         lastLessonAtMs: 0,
         todaySessionLessons: 0,
@@ -296,12 +297,19 @@ export function appReducer(state, action) {
     case ACTION_TYPES.SET_ACTIVE_PATH:
       return { ...state, activePathId: action.payload };
 
+    case ACTION_TYPES.SAVE_QUIZ_ANSWER: {
+      const { lessonId, checkpoint, loseHeart } = action.payload;
+      const next = loseHeart ? appReducer(state, { type: ACTION_TYPES.LOSE_HEART, now: action.now }) : state;
+      return { ...next, quizCheckpoints: { ...state.quizCheckpoints, [lessonId]: checkpoint } };
+    }
+
     case ACTION_TYPES.LOSE_HEART: {
+      const now = action.now ?? Date.now();
       if (state.isPremium) return state;
       if (state.installedAt) {
         const installedMs = new Date(state.installedAt).getTime();
         if (!Number.isNaN(installedMs)) {
-          const ageMs = Date.now() - installedMs;
+          const ageMs = now - installedMs;
           if (ageMs < NEW_USER_GRACE_HOURS * 60 * 60 * 1000) {
             return state;
           }
@@ -310,7 +318,7 @@ export function appReducer(state, action) {
       const newHearts = Math.max(0, state.hearts - 1);
       const refillAt =
         newHearts < MAX_HEARTS && !state.heartsRefillAt
-          ? new Date(Date.now() + HEART_REFILL_MINUTES * 60 * 1000).toISOString()
+          ? new Date(now + HEART_REFILL_MINUTES * 60 * 1000).toISOString()
           : state.heartsRefillAt;
       return { ...state, hearts: newHearts, heartsRefillAt: refillAt };
     }
@@ -437,8 +445,11 @@ export function appReducer(state, action) {
         ? { streak: newStreak, comebackApplied, ts: Date.now() }
         : state._milestoneToast;
 
+      const quizCheckpoints = { ...state.quizCheckpoints };
+      delete quizCheckpoints[lessonId];
       return {
         ...state,
+        quizCheckpoints,
         pathProgress: {
           ...state.pathProgress,
           [pathId]: {

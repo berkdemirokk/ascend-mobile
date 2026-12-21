@@ -76,7 +76,8 @@ export default function LessonScreen({ navigation, route }) {
     currentStreak,
     hearts,
     heartsRefillAt,
-    loseHeart,
+    quizCheckpoints,
+    saveQuizAnswer,
     gainHeart,
     isInGracePeriod,
     grantBonusXP,
@@ -110,6 +111,7 @@ export default function LessonScreen({ navigation, route }) {
     [path, lesson, canonicalPathId, t],
   );
 
+  const answerLock = useRef(null);
   const [step, setStep] = useState(STEP.TEACHING);
   const [quizIndex, setQuizIndex] = useState(0);
   const [selectedAnswer, setSelectedAnswer] = useState(null);
@@ -315,6 +317,7 @@ export default function LessonScreen({ navigation, route }) {
   // not touched here. The `mountedRef` is NOT reset; it's tied to
   // the actual component lifecycle, not the lesson swap.
   useEffect(() => {
+    answerLock.current = null;
     setStep(STEP.TEACHING);
     setTeachingPageIdx(0);
     setQuizIndex(0);
@@ -377,6 +380,19 @@ export default function LessonScreen({ navigation, route }) {
   const proTipRaw = lesson ? t(proTipKey, '') : '';
   const proTip =
     proTipRaw && proTipRaw !== proTipKey ? proTipRaw : '';
+  const savedAnswer = !alreadyCompleted && quizCheckpoints?.[lessonId];
+  useEffect(() => {
+    if (!savedAnswer) return;
+    const question = quiz[savedAnswer.quizIndex];
+    if (!question || question.correct !== savedAnswer.correct
+      || savedAnswer.selectedAnswer >= question.options.length) return;
+    setQuizIndex(savedAnswer.quizIndex);
+    setSelectedAnswer(savedAnswer.selectedAnswer);
+    setCorrectCount(savedAnswer.correctCount);
+    setRevealed(true);
+    setStep(STEP.QUIZ);
+  }, [lessonId, savedAnswer]);
+
   const hasQuiz = quiz.length > 0;
   const currentQuestion = hasQuiz ? quiz[quizIndex] : null;
 
@@ -442,13 +458,28 @@ export default function LessonScreen({ navigation, route }) {
     setTeachingPageIdx((i) => Math.max(0, i - 1));
   };
 
-  const handleQuizAnswer = (idx) => {
-    if (revealed) return;
+  const handleQuizAnswer = async (idx) => {
+    if (revealed || answerLock.current) return;
+    const isCorrect = idx === currentQuestion.correct;
+    const checkpoint = {
+      quizIndex, selectedAnswer: idx, correct: currentQuestion.correct,
+      correctCount: correctCount + Number(isCorrect),
+    };
+    answerLock.current = checkpoint;
+    try {
+      await saveQuizAnswer(lessonId, checkpoint, !isCorrect && !isPremium && !isInGracePeriod && hearts > 0);
+    } catch {
+      if (mountedRef.current && answerLock.current === checkpoint) {
+        answerLock.current = null;
+        Alert.alert(t('common.error', 'Hata'), t('common.quizSaveError', 'Yanıt kaydedilemedi. Lütfen tekrar dene.'));
+      }
+      return;
+    }
+    if (!mountedRef.current || answerLock.current !== checkpoint) return;
     setSelectedAnswer(idx);
     setRevealed(true);
-    const isCorrect = idx === currentQuestion.correct;
+    setCorrectCount(checkpoint.correctCount);
     if (isCorrect) {
-      setCorrectCount((c) => c + 1);
       playSound('correct').catch(() => {});
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     } else {
@@ -459,9 +490,6 @@ export default function LessonScreen({ navigation, route }) {
       // day-1 retention — a new user who makes a mistake in their
       // first quiz won't get instantly blocked by a 0-hearts modal.
       if (!isPremium && !isInGracePeriod) {
-        if (hearts > 0) {
-          loseHeart();
-        }
         // Show the modal in two cases:
         //  1) This wrong answer just consumed the user's last heart.
         //  2) The user was already at 0 hearts when the wrong answer
@@ -477,6 +505,7 @@ export default function LessonScreen({ navigation, route }) {
   };
 
   const handleQuizContinue = () => {
+    answerLock.current = null;
     setSelectedAnswer(null);
     setRevealed(false);
     if (quizIndex + 1 < quiz.length) setQuizIndex((i) => i + 1);

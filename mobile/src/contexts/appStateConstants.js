@@ -97,6 +97,7 @@ export const initialState = {
   //   }
   // }
   pathProgress: {},
+  quizCheckpoints: {},
   activePathId: 'dopamine-detox',
 
   // Anonymous profile handle. Generated on first sign-in and re-used across

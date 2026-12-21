@@ -48,6 +48,12 @@ export function sanitizePersistedState(payload) {
     const value = payload[key];
     const fallback = initialState[key];
     if (key === 'pathProgress') output[key] = pathProgress(value);
+    else if (key === 'quizCheckpoints') {
+      output[key] = dictionary(value, (entry) => isRecord(entry)
+        && [entry.quizIndex, entry.selectedAnswer, entry.correctCount, entry.correct]
+          .every((n) => Number.isSafeInteger(n) && n >= 0)
+        && entry.correctCount <= entry.quizIndex + Number(entry.selectedAnswer === entry.correct));
+    }
     else if (key === 'lessonHistory') output[key] = counts(value);
     else if (key === 'pathPledges') output[key] = dictionary(value, isText);
     else if (key === 'userProfile') output[key] = profile(value);

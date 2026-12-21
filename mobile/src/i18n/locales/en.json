@@ -1,5 +1,6 @@
 {
   "common": {
+    "quizSaveError": "Your answer could not be saved. Please try again.",
     "linkUnavailable": "Could not open the link. Open this address in your browser:",
     "continue": "Continue",
     "back": "Back",

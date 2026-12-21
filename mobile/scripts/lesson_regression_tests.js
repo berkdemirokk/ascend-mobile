@@ -41,7 +41,7 @@ function createLessonHarness({ isPremium = false, isInGracePeriod = false, hasQu
         [payload.pathId]: { completed: [...completed, payload.lessonId] },
       };
     },
-    loseHeart: () => { heartLosses++; }, gainHeart: noop,
+    saveQuizAnswer: async (id, answer, loseHeart) => { if (loseHeart) heartLosses++; }, gainHeart: noop,
     grantBonusXP: noop, clearMomentumToast: noop,
   };
   const hooks = {
@@ -180,7 +180,7 @@ async function main() {
     assert(find(h.render(), 'TeachingPhase'));
     cta(h.render()).props.onPress();
     assert.equal(cta(h.render()).props.disabled, true, 'Continue is blocked until an answer is selected');
-    quiz(h).choices[1].props.onPress();
+    await quiz(h).choices[1].props.onPress();
     assert.equal(quiz(h).element.props.selectedAnswer, 1);
     const result = quiz(h);
     assert(result.choices.every(node => node.props.disabled));
@@ -198,7 +198,7 @@ async function main() {
     assert.equal(quiz(h).element.props.quizIndex, 1);
     assert.equal(quiz(h).element.props.selectedAnswer, null);
     assert.equal(quiz(h).element.props.revealed, false);
-    quiz(h).choices[0].props.onPress();
+    await quiz(h).choices[0].props.onPress();
     assert.equal(h.heartLosses(), flags.isPremium || flags.isInGracePeriod ? 0 : 1);
     cta(h.render()).props.onPress();
     assert.equal(cta(h.render()).props.disabled, true, 'Commitment is required before completion');
@@ -245,4 +245,5 @@ async function main() {
   }
   console.log('Lesson regressions passed: quiz render, answer selection, hearts/grace/premium, scoring, completion, lesson reset, missing/no-quiz paths, first-lesson assessment, and third-lesson paywall.');
 }
-main().catch(error => { console.error(error); process.exitCode = 1; });
+module.exports = { createLessonHarness, quiz, cta, elements, find, question };
+if (require.main === module) main().catch(error => { console.error(error); process.exitCode = 1; });

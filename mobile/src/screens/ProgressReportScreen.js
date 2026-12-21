@@ -17,6 +17,7 @@ import {
   ScrollView,
   Share,
   StatusBar,
+  useWindowDimensions,
 } from 'react-native';
 import {
   AccessibleTouchableOpacity as TouchableOpacity,
@@ -36,6 +37,9 @@ import {
 
 export default function ProgressReportScreen({ navigation }) {
   const { t } = useTranslation();
+  const { width, fontScale } = useWindowDimensions();
+  // Screen and card insets leave 130 pt per label at the two-column threshold.
+  const singleColumn = (width - 74) / fontScale < 260;
   const {
     baselineAssessment,
     latestAssessment,
@@ -182,39 +186,27 @@ export default function ProgressReportScreen({ navigation }) {
             Audit finding: 'self-report likert without an objective
             anchor is just mood, not measurement'. Fixes that. */}
         <View style={styles.objectiveBlock}>
-          <Text style={styles.objectiveHeader}>
+          <Text accessibilityRole="header" style={styles.objectiveHeader}>
             {t('progressReport.objectiveLabel', 'ÖLÇÜLEBİLİR İLERLEME')}
           </Text>
           <View style={styles.objectiveGrid}>
-            <View style={styles.objectiveCell}>
-              <Text style={styles.objectiveValue}>{lessonsSinceBaseline}</Text>
-              <Text style={styles.objectiveLabel}>
-                {t('progressReport.lessonsLabel', 'DERS')}
-              </Text>
-            </View>
-            <View style={styles.objectiveDivider} />
-            <View style={styles.objectiveCell}>
-              <Text style={styles.objectiveValue}>{currentStreak || 0}</Text>
-              <Text style={styles.objectiveLabel}>
-                {t('progressReport.streakLabel', 'GÜN SERİ')}
-              </Text>
-            </View>
-            <View style={styles.objectiveDivider} />
-            <View style={styles.objectiveCell}>
-              <Text style={styles.objectiveValue}>{reflectionsCount}</Text>
-              <Text style={styles.objectiveLabel}>
-                {t('progressReport.reflectionsLabel', 'YANSIMA')}
-              </Text>
-            </View>
-            <View style={styles.objectiveDivider} />
-            <View style={styles.objectiveCell}>
-              <Text style={styles.objectiveValue}>
-                {deckCompletionsSinceBaseline}
-              </Text>
-              <Text style={styles.objectiveLabel}>
-                {t('progressReport.decksLabel', 'DESTE')}
-              </Text>
-            </View>
+            {[
+              [t('progressReport.lessonsLabel', 'DERS'), lessonsSinceBaseline],
+              [t('progressReport.streakLabel', 'GÜN SERİ'), currentStreak || 0],
+              [t('progressReport.reflectionsLabel', 'YANSIMA'), reflectionsCount],
+              [t('progressReport.decksLabel', 'DESTE'), deckCompletionsSinceBaseline],
+            ].map(([label, value]) => (
+              <View
+                key={label}
+                accessible
+                accessibilityRole="text"
+                accessibilityLabel={`${label}, ${value}`}
+                style={[styles.objectiveCell, singleColumn && styles.fullWidth]}
+              >
+                <Text style={styles.objectiveValue}>{value}</Text>
+                <Text style={styles.objectiveLabel}>{label}</Text>
+              </View>
+            ))}
           </View>
           <Text style={styles.objectiveFooter}>
             {t(
@@ -386,26 +378,25 @@ const styles = StyleSheet.create({
     borderColor: LT.outlineVariant,
   },
   objectiveHeader: {
-    fontSize: 10,
+    fontSize: 14,
     fontWeight: '900',
-    letterSpacing: 1.4,
+    letterSpacing: 0.5,
     color: LT.primary,
     marginBottom: 12,
   },
   objectiveGrid: {
     flexDirection: 'row',
-    alignItems: 'stretch',
+    flexWrap: 'wrap',
     marginBottom: 10,
   },
   objectiveCell: {
-    flex: 1,
+    width: '50%',
+    paddingVertical: 10,
+    borderTopWidth: 1,
+    borderTopColor: LT.outlineVariant,
     alignItems: 'center',
   },
-  objectiveDivider: {
-    width: 1,
-    backgroundColor: LT.outlineVariant,
-    marginVertical: 4,
-  },
+  fullWidth: { width: '100%' },
   objectiveValue: {
     fontSize: 22,
     fontWeight: '900',
@@ -413,13 +404,13 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   objectiveLabel: {
-    fontSize: 9,
+    fontSize: 14,
     fontWeight: '800',
-    letterSpacing: 1.2,
+    textAlign: 'center',
     color: LT.onSurfaceVariant,
   },
   objectiveFooter: {
-    fontSize: 11,
+    fontSize: 14,
     fontStyle: 'italic',
     color: LT.onSurfaceVariant,
     textAlign: 'center',

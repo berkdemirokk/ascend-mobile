@@ -1,5 +1,6 @@
 {
   "common": {
+    "quizSaveError": "Yanıt kaydedilemedi. Lütfen tekrar dene.",
     "linkUnavailable": "Bağlantı açılamadı. Tarayıcında şu adresi açabilirsin:",
     "continue": "Devam",
     "back": "Geri",

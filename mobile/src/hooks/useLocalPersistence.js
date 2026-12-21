@@ -11,7 +11,19 @@ import {
   withTimeout,
 } from '../contexts/appStateConstants';
 
-export function useLocalPersistence({ state, dispatch }) {
+async function writeSnapshot(state) {
+  const toSave = { ...state };
+  delete toSave._loaded;
+  delete toSave._streakFreezeToast;
+  delete toSave._milestoneToast;
+  delete toSave._momentumToast;
+  delete toSave._lessonReward;
+  await AsyncStorage.setItem(STORAGE_KEYS.USER_STATE, JSON.stringify(toSave));
+}
+
+export function useLocalPersistence({ state, dispatch, appReducer }) {
+  const savingAnswer = useRef(false);
+  const deferredFlush = useRef(false);
   const saveTimerRef = useRef(null);
   const latestStateRef = useRef(state);
   const canPersistRef = useRef(false);
@@ -68,47 +80,53 @@ export function useLocalPersistence({ state, dispatch }) {
       clearTimeout(saveTimerRef.current);
       saveTimerRef.current = null;
     }
-    const toSave = { ...cur };
-    delete toSave._loaded;
-    delete toSave._streakFreezeToast;
-    delete toSave._milestoneToast;
-    delete toSave._momentumToast;
-    delete toSave._lessonReward;
-    try {
-      AsyncStorage.setItem(
-        STORAGE_KEYS.USER_STATE,
-        JSON.stringify(toSave),
-      ).catch((e) => console.error('[useLocalPersistence] Failed to save state:', e));
-    } catch (e) {
-      console.error('[useLocalPersistence] Failed to serialize state:', e);
+    if (savingAnswer.current) {
+      deferredFlush.current = true;
+      return;
     }
+    writeSnapshot(cur).catch((e) => console.error('[useLocalPersistence] Failed to save state:', e));
   }, []);
+
+  const saveQuizAnswer = useCallback(async (lessonId, checkpoint, loseHeart) => {
+    const current = latestStateRef.current;
+    if (!current._loaded || !canPersistRef.current || savingAnswer.current) {
+      throw new Error('Local storage unavailable');
+    }
+    const action = {
+      type: ACTION_TYPES.SAVE_QUIZ_ANSWER,
+      payload: { lessonId, checkpoint, loseHeart },
+      now: Date.now(),
+    };
+    // Keep background flushes from overwriting the answer with the pre-tap snapshot.
+    savingAnswer.current = true;
+    try {
+      const next = appReducer(current, action);
+      await writeSnapshot(next);
+      if (current.stateOwnerUserId !== latestStateRef.current.stateOwnerUserId
+        || current.quizCheckpoints?.[lessonId] !== latestStateRef.current.quizCheckpoints?.[lessonId]) {
+        deferredFlush.current = true;
+        throw new Error('Progress reset during save');
+      }
+      latestStateRef.current = current === latestStateRef.current
+        ? next : appReducer(latestStateRef.current, action);
+      dispatch(action);
+    } finally {
+      savingAnswer.current = false;
+      if (deferredFlush.current) {
+        deferredFlush.current = false;
+        flushSaveNow();
+      }
+    }
+  }, [dispatch, appReducer, flushSaveNow]);
 
   useEffect(() => {
     if (!state._loaded || !canPersistRef.current) return;
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-    saveTimerRef.current = setTimeout(() => {
-      const toSave = { ...state };
-      delete toSave._loaded;
-      delete toSave._streakFreezeToast;
-      delete toSave._milestoneToast;
-      delete toSave._momentumToast;
-      delete toSave._lessonReward;
-      try {
-        AsyncStorage.setItem(
-          STORAGE_KEYS.USER_STATE,
-          JSON.stringify(toSave),
-        ).catch((e) =>
-          console.error('[useLocalPersistence] Failed to save state:', e),
-        );
-      } catch (e) {
-        console.error('[useLocalPersistence] Failed to serialize state:', e);
-      }
-    }, 600);
+    saveTimerRef.current = setTimeout(flushSaveNow, 600);
     return () => {
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     };
-  }, [state]);
+  }, [state, flushSaveNow]);
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (next) => {
@@ -121,5 +139,5 @@ export function useLocalPersistence({ state, dispatch }) {
     };
   }, [flushSaveNow]);
 
-  return { flushSaveNow };
+  return { flushSaveNow, saveQuizAnswer };
 }

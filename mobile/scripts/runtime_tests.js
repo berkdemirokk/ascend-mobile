@@ -581,7 +581,8 @@ const main = async () => {
   console.log(`runtime tests passed: ${assertions} assertions`);
 };
 
-main()
+module.exports = { loadModule, moduleMocks, asyncStorageMock };
+if (require.main === module) main()
   .then(() => {
     process.exit(0);
   })
