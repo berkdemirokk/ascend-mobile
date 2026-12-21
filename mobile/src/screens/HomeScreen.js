@@ -27,6 +27,7 @@ import {
   getLessonById,
   getLessonAccessState,
 } from '../data/paths';
+import DailySummit from '../components/home/DailySummit';
 import LightTopAppBar from '../components/LightTopAppBar';
 import { StatCell } from '../components/home/StatCell';
 import { LinkRow } from '../components/home/LinkRow';
@@ -500,152 +501,142 @@ export default function HomeScreen({ navigation }) {
               "{pathPledges[activePathId]}"
             </Text>
           ) : null}
-          <Text style={styles.greetingSubtitle}>
-            {t(
-              'home.subtitle',
-              'Motivasyon bekleme. Beş dakikalık görevi bitir ve gününe dön.',
-            )}
-          </Text>
         </View>
 
         <View style={[styles.ctaCard, todayCompleted && styles.ctaCardDone]}>
-          <View style={styles.ctaCardHeader}>
-            <Text style={styles.ctaCardLabel}>
+          <DailySummit complete={todayCompleted} />
+          <View style={styles.lessonBody}>
+            <View style={styles.ctaCardHeader}>
+              <Text style={styles.ctaCardLabel}>
+                {todayCompleted
+                  ? t('home.todayDoneLabel', 'BUGÜN TAMAMLANDI')
+                  : t('home.todayCta', 'BUGÜNÜN DERSİ')}
+              </Text>
+              <View style={styles.ctaPathBadge}>
+                <MaterialIcons
+                  name={activePath.materialIcon}
+                  size={12}
+                  color={LT.onSurfaceVariant}
+                />
+                <Text style={styles.ctaPathBadgeText}>
+                  {t(`paths.${activePath.id}.shortTitle`, activePath.id)}
+                </Text>
+              </View>
+            </View>
+
+            <Text style={styles.ctaTitle}>
               {todayCompleted
-                ? t('home.todayDoneLabel', 'BUGÜN TAMAMLANDI')
-                : t('home.todayCta', 'BUGÜNÜN TEK GÖREVİ')}
+                ? t('home.todayDoneTitle', 'Bugünün sözü tutuldu')
+                : currentLesson
+                  ? t(
+                      `lessons.${currentLesson.pathId}.${currentLesson.order}.title`,
+                      `${t('path.lessonLabel', 'Ders')} ${currentLesson.order}`,
+                    )
+                  : t('home.allDone', 'Tüm dersleri tamamladın')}
             </Text>
-            <View style={styles.ctaPathBadge}>
-              <MaterialIcons
-                name={activePath.materialIcon}
-                size={12}
-                color={LT.onSurfaceVariant}
-              />
-              <Text style={styles.ctaPathBadgeText}>
-                {t(`paths.${activePath.id}.shortTitle`, activePath.id)}
-              </Text>
+
+            <Text style={styles.ctaDescription}>
+              {todayCompleted
+                ? currentLesson
+                  ? t(
+                      'home.todayDoneSub',
+                      'Ana görev bitti. Devam etmek istersen sıradaki ders hazır.',
+                    )
+                  : t(
+                      'home.allDoneSub',
+                      'Yeni yola geçebilir veya tekrar pratiği yapabilirsin.',
+                    )
+                : currentLesson
+                  ? t(
+                      `lessons.${currentLesson.pathId}.${currentLesson.order}.summary`,
+                      t(
+                        'home.ctaGenericSub',
+                        'Beş dakika ayır. Tek bir şeyi gerçekten uygula.',
+                      ),
+                    )
+                  : t(
+                      'home.allDoneSub',
+                      'Yeni yola geçebilir veya tekrar pratiği yapabilirsin.',
+                    )}
+            </Text>
+
+            {currentLesson ? (
+              <TouchableOpacity
+                style={[
+                  styles.ctaButton,
+                  todayCompleted && styles.ctaButtonSecondary,
+                ]}
+                onPress={handleStartLesson}
+                activeOpacity={0.85}
+              >
+                <Text
+                  style={[
+                    styles.ctaButtonText,
+                    todayCompleted && styles.ctaButtonTextSecondary,
+                  ]}
+                >
+                  {todayCompleted
+                    ? t('home.nextLessonOptional', 'SIRADAKİ DERSİ AÇ')
+                    : t('home.startNow', 'Derse başla · 5 dk')}
+                </Text>
+                <MaterialIcons
+                  name="arrow-forward"
+                  size={20}
+                  color={todayCompleted ? LT.primary : LT.onPrimary}
+                />
+              </TouchableOpacity>
+            ) : (
+              <TouchableOpacity
+                style={[styles.ctaButton, styles.ctaButtonSecondary]}
+                onPress={() => navigation.navigate('Paths')}
+                activeOpacity={0.85}
+              >
+                <Text style={styles.ctaButtonTextSecondary}>
+                  {t('home.viewPaths', 'YOLLARA GÖZAT')}
+                </Text>
+              </TouchableOpacity>
+            )}
+            <View style={styles.missionSteps}>
+              <View
+                style={styles.missionStep}
+              >
+                <MaterialIcons
+                  name={todayCompleted ? 'check-circle' : 'play-circle-filled'}
+                  size={16}
+                  color={todayCompleted ? LT.success : LT.primary}
+                />
+                <Text
+                  style={[
+                    styles.missionStepText,
+                    todayCompleted && styles.missionStepTextDone,
+                  ]}
+                >
+                  {todayCompleted
+                    ? t('home.mainLessonDone', 'Ana ders bitti')
+                    : t('home.mainLessonOpen', '1. Ana ders')}
+                </Text>
+              </View>
+              <View
+                style={styles.missionStep}
+              >
+                <MaterialIcons
+                  name={dailyDeckDone ? 'check-circle' : 'auto-awesome'}
+                  size={16}
+                  color={dailyDeckDone ? LT.success : LT.tertiary}
+                />
+                <Text
+                  style={[
+                    styles.missionStepText,
+                    dailyDeckDone && styles.missionStepTextDone,
+                  ]}
+                >
+                  {dailyDeckDone
+                    ? t('home.bonusDeckDone', 'Bonus bitti')
+                    : t('home.bonusDeckOpen', '2. Bonus deste')}
+                </Text>
+              </View>
             </View>
           </View>
-
-          <Text style={styles.ctaTitle}>
-            {todayCompleted
-              ? t('home.todayDoneTitle', 'Bugünün sözü tutuldu')
-              : currentLesson
-                ? t(
-                    `lessons.${currentLesson.pathId}.${currentLesson.order}.title`,
-                    `${t('path.lessonLabel', 'Ders')} ${currentLesson.order}`,
-                  )
-                : t('home.allDone', 'Tum dersleri tamamladin')}
-          </Text>
-
-          <Text style={styles.ctaDescription}>
-            {todayCompleted
-              ? currentLesson
-                ? t(
-                    'home.todayDoneSub',
-                    'Ana görev bitti. Devam etmek istersen sıradaki ders hazır.',
-                  )
-                : t(
-                    'home.allDoneSub',
-                    'Yeni yola geçebilir veya tekrar pratiği yapabilirsin.',
-                  )
-              : currentLesson
-                ? t(
-                    `lessons.${currentLesson.pathId}.${currentLesson.order}.summary`,
-                    t(
-                      'home.ctaGenericSub',
-                      'Beş dakika ayır. Tek bir şeyi gerçekten uygula.',
-                    ),
-                  )
-                : t(
-                    'home.allDoneSub',
-                    'Yeni yola geçebilir veya tekrar pratiği yapabilirsin.',
-                  )}
-          </Text>
-
-          <View style={styles.missionSteps}>
-            <View
-              style={[
-                styles.missionStep,
-                todayCompleted && styles.missionStepDone,
-              ]}
-            >
-              <MaterialIcons
-                name={todayCompleted ? 'check-circle' : 'play-circle-filled'}
-                size={16}
-                color={todayCompleted ? LT.success : LT.primary}
-              />
-              <Text
-                style={[
-                  styles.missionStepText,
-                  todayCompleted && styles.missionStepTextDone,
-                ]}
-              >
-                {todayCompleted
-                  ? t('home.mainLessonDone', 'Ana ders bitti')
-                  : t('home.mainLessonOpen', '1. Ana ders')}
-              </Text>
-            </View>
-            <View
-              style={[
-                styles.missionStep,
-                dailyDeckDone && styles.missionStepDone,
-              ]}
-            >
-              <MaterialIcons
-                name={dailyDeckDone ? 'check-circle' : 'auto-awesome'}
-                size={16}
-                color={dailyDeckDone ? LT.success : LT.tertiary}
-              />
-              <Text
-                style={[
-                  styles.missionStepText,
-                  dailyDeckDone && styles.missionStepTextDone,
-                ]}
-              >
-                {dailyDeckDone
-                  ? t('home.bonusDeckDone', 'Bonus bitti')
-                  : t('home.bonusDeckOpen', '2. Bonus deste')}
-              </Text>
-            </View>
-          </View>
-
-          {currentLesson ? (
-            <TouchableOpacity
-              style={[
-                styles.ctaButton,
-                todayCompleted && styles.ctaButtonSecondary,
-              ]}
-              onPress={handleStartLesson}
-              activeOpacity={0.85}
-            >
-              <Text
-                style={[
-                  styles.ctaButtonText,
-                  todayCompleted && styles.ctaButtonTextSecondary,
-                ]}
-              >
-                {todayCompleted
-                  ? t('home.nextLessonOptional', 'SIRADAKİ DERSİ AÇ')
-                  : t('home.startNow', '5 DAKİKAYI BAŞLAT')}
-              </Text>
-              <MaterialIcons
-                name="arrow-forward"
-                size={20}
-                color={todayCompleted ? LT.primary : LT.onPrimary}
-              />
-            </TouchableOpacity>
-          ) : (
-            <TouchableOpacity
-              style={[styles.ctaButton, styles.ctaButtonSecondary]}
-              onPress={() => navigation.navigate('Paths')}
-              activeOpacity={0.85}
-            >
-              <Text style={styles.ctaButtonTextSecondary}>
-                {t('home.viewPaths', 'YOLLARA GÖZAT')}
-              </Text>
-            </TouchableOpacity>
-          )}
         </View>
 
         {/* Streak Hero Card */}
@@ -1195,14 +1186,6 @@ const styles = StyleSheet.create({
     color: LT.onSurface,
     marginBottom: 6,
   },
-  greetingSubtitle: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: LT.onSurfaceVariant,
-    lineHeight: 20,
-  },
-  // Identity badge — small pill between name and subtitle. Keep it
-  // subdued: it's an echo of the user's onboarding choice, not a status.
   archetypeChip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1489,114 +1472,53 @@ const styles = StyleSheet.create({
 
   ctaCard: {
     marginHorizontal: LT_SPACING.containerMargin,
-    marginBottom: 14,
+    marginBottom: 16,
     backgroundColor: LT.surfaceContainerLowest,
-    borderRadius: LT_RADIUS.xl,
-    borderWidth: 1,
-    borderColor: LT.primaryContainer,
-    padding: 20,
-    shadowColor: LT.primaryContainer,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.06,
-    shadowRadius: 18,
-    elevation: 6,
+    borderRadius: 22,
+    overflow: 'hidden',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: '#DADFE2',
   },
-  ctaCardDone: {
-    borderColor: 'rgba(15, 123, 61, 0.35)',
-    shadowColor: LT.success,
-    shadowOpacity: 0.12,
-  },
+  ctaCardDone: { borderColor: '#B3D4BD' },
+  lessonBody: { padding: 20 },
   ctaCardHeader: {
     flexWrap: 'wrap',
     gap: 8,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 10,
+    marginBottom: 12,
   },
-  ctaCardLabel: {
-    fontSize: 12,
-    fontWeight: '900',
-    letterSpacing: 1,
-    color: LT.primaryContainer,
-  },
-  ctaPathBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: LT_RADIUS.pill,
-    backgroundColor: LT.surfaceContainer,
-    borderWidth: 1,
-    borderColor: LT.outlineVariant,
-  },
-  ctaPathBadgeText: {
-    flexShrink: 1,
-    fontSize: 12,
-    fontWeight: '800',
-    letterSpacing: 0.8,
-    color: LT.onSurfaceVariant,
-  },
+  ctaCardLabel: { fontSize: 12, fontWeight: '700', letterSpacing: 0.6, color: LT.primary },
+  ctaPathBadge: { flexDirection: 'row', alignItems: 'center', gap: 5, maxWidth: '100%' },
+  ctaPathBadgeText: { flexShrink: 1, fontSize: 13, fontWeight: '600', color: '#475967' },
   ctaTitle: {
-    fontSize: 22,
-    fontWeight: '900',
-    letterSpacing: 0,
-    color: LT.onSurface,
-    lineHeight: 28,
-    marginBottom: 6,
+    fontSize: 28,
+    fontWeight: '800',
+    letterSpacing: -0.7,
+    color: '#162F40',
+    lineHeight: 34,
+    marginBottom: 8,
   },
-  ctaDescription: {
-    fontSize: 15,
-    fontWeight: '500',
-    color: LT.onSurfaceVariant,
-    lineHeight: 22,
-    marginBottom: 18,
-  },
-  missionSteps: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginBottom: 16,
-  },
-  missionStep: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: LT_RADIUS.pill,
-    backgroundColor: LT.surfaceContainer,
-    borderWidth: 0,
-    borderColor: LT.outlineVariant,
-  },
-  missionStepDone: {
-    backgroundColor: 'rgba(15, 123, 61, 0.08)',
-    borderColor: 'rgba(15, 123, 61, 0.20)',
-  },
-  missionStepText: {
-    fontSize: 13,
-    fontWeight: '900',
-    color: LT.onSurfaceVariant,
-    letterSpacing: 0.3,
-  },
-  missionStepTextDone: {
-    color: LT.success,
-  },
+  ctaDescription: { fontSize: 16, color: '#465865', lineHeight: 24, marginBottom: 20 },
+  missionSteps: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, marginTop: 16 },
+  missionStep: { flexDirection: 'row', alignItems: 'center', gap: 5, maxWidth: '100%' },
+  missionStepText: { flexShrink: 1, fontSize: 13, fontWeight: '500', color: '#465865' },
+  missionStepTextDone: { color: LT.success },
   ctaButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: LT.primaryContainer,
+    backgroundColor: LT.primary,
     minHeight: 52,
     padding: 12,
     borderRadius: LT_RADIUS.lg,
-    shadowColor: LT.primaryContainer,
+    shadowColor: LT.primary,
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.12,
+    shadowOpacity: 0,
     shadowRadius: 8,
-    elevation: 4,
+    elevation: 0,
   },
   ctaButtonSecondary: {
     backgroundColor: 'transparent',
@@ -1609,17 +1531,17 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     textAlign: 'center',
     color: LT.onPrimary,
-    fontSize: 14,
-    fontWeight: '900',
-    letterSpacing: 1.5,
+    fontSize: 17,
+    fontWeight: '700',
+    letterSpacing: 0,
   },
   ctaButtonTextSecondary: {
     flexShrink: 1,
     textAlign: 'center',
     color: LT.onSurface,
-    fontSize: 14,
-    fontWeight: '900',
-    letterSpacing: 1.5,
+    fontSize: 17,
+    fontWeight: '700',
+    letterSpacing: 0,
   },
 
   // Stats strip
