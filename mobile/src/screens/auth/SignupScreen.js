@@ -10,7 +10,6 @@ import {
   ActivityIndicator,
   Alert,
   StatusBar,
-  Linking,
 } from 'react-native';
 import {
   AccessibleTouchableOpacity as TouchableOpacity,
@@ -20,6 +19,7 @@ import { useTranslation } from 'react-i18next';
 import { MaterialIcons } from '@react-native-vector-icons/material-icons/static';
 import { getAuthErrorMessage, useAuth } from '../../contexts/AuthContext';
 import { LT } from '../../config/lightTheme';
+import { openLegalLink } from '../../utils/openLegalLink';
 import { LEGAL } from '../../config/constants';
 
 export default function SignupScreen({ navigation }) {
@@ -193,7 +193,7 @@ export default function SignupScreen({ navigation }) {
               <Text
                 style={styles.legalLink}
                 onPress={() =>
-                  Linking.openURL(LEGAL.TERMS_URL).catch(() => {})
+                  openLegalLink(LEGAL.TERMS_URL, t)
                 }
               >
                 {t('auth.legalTerms', 'Kullanım Koşulları')}
@@ -202,7 +202,7 @@ export default function SignupScreen({ navigation }) {
               <Text
                 style={styles.legalLink}
                 onPress={() =>
-                  Linking.openURL(LEGAL.PRIVACY_URL).catch(() => {})
+                  openLegalLink(LEGAL.PRIVACY_URL, t)
                 }
               >
                 {t('auth.legalPrivacy', 'Gizlilik Politikamızı')}

@@ -8,7 +8,6 @@ import {
   BackHandler,
   StatusBar,
   StyleSheet,
-  Linking,
 } from 'react-native';
 import {
   AccessibleTouchableOpacity as TouchableOpacity,
@@ -27,6 +26,7 @@ import { getPaywallVariant, logPaywallEvent } from '../config/paywallVariants';
 import { track } from '../services/analytics';
 import { useAuth } from '../contexts/AuthContext';
 import { LT } from '../config/lightTheme';
+import { openLegalLink } from '../utils/openLegalLink';
 import { LEGAL } from '../config/constants';
 
 const formatStoreCurrency = (amount, currencyCode) => {
@@ -564,7 +564,7 @@ export default function PaywallScreen({ navigation, route }) {
         {/* Legal links — required by Apple Guideline 3.1.2 */}
         <View style={styles.legalRow}>
           <TouchableOpacity
-            onPress={() => Linking.openURL(LEGAL.PRIVACY_URL).catch(() => {})}
+            onPress={() => openLegalLink(LEGAL.PRIVACY_URL, t)}
             activeOpacity={0.7}
           >
             <Text style={styles.legalLink}>
@@ -573,7 +573,7 @@ export default function PaywallScreen({ navigation, route }) {
           </TouchableOpacity>
           <Text style={styles.legalSep}>·</Text>
           <TouchableOpacity
-            onPress={() => Linking.openURL(LEGAL.TERMS_URL).catch(() => {})}
+            onPress={() => openLegalLink(LEGAL.TERMS_URL, t)}
             activeOpacity={0.7}
           >
             <Text style={styles.legalLink}>

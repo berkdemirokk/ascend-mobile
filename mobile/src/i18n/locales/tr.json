@@ -1,5 +1,6 @@
 {
   "common": {
+    "linkUnavailable": "Bağlantı açılamadı. Tarayıcında şu adresi açabilirsin:",
     "continue": "Devam",
     "back": "Geri",
     "cancel": "İptal",
