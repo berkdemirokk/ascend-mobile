@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -28,11 +28,14 @@ export default function ForgotPasswordScreen({ navigation }) {
   const [sent, setSent] = useState(false);
   const [emailFocused, setEmailFocused] = useState(false);
 
+  const requesting = useRef(false);
   const handleReset = async () => {
+    if (requesting.current || loading) return;
     if (!email.includes('@')) {
       Alert.alert(t('common.error'), t('auth.invalidEmail', 'Geçerli bir e-posta gir'));
       return;
     }
+    requesting.current = true;
     setLoading(true);
     let error = null;
     try {
@@ -40,6 +43,7 @@ export default function ForgotPasswordScreen({ navigation }) {
     } catch (e) {
       error = e;
     } finally {
+      requesting.current = false;
       setLoading(false);
     }
     if (error) {
@@ -116,7 +120,12 @@ export default function ForgotPasswordScreen({ navigation }) {
                 >
                   <MaterialIcons name="mail-outline" size={18} color={LT.onSurfaceVariant} />
                   <TextInput
+                    accessibilityLabel={t('auth.email', 'E-posta')}
+                    autoComplete="email"
+                    returnKeyType="send"
+                    onSubmitEditing={handleReset}
                     value={email}
+                    editable={!loading}
                     onChangeText={setEmail}
                     placeholder="example@mail.com"
                     placeholderTextColor={LT.onSurfaceVariant}
@@ -131,6 +140,8 @@ export default function ForgotPasswordScreen({ navigation }) {
               </View>
 
               <TouchableOpacity
+                accessibilityLabel={t('auth.sendResetLink', 'Sıfırlama linki gönder')}
+                accessibilityState={{ busy: loading }}
                 onPress={handleReset}
                 disabled={loading}
                 activeOpacity={0.9}
@@ -237,7 +248,7 @@ const styles = StyleSheet.create({
   field: { marginBottom: 12 },
   label: {
     color: LT.onSurfaceVariant,
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: '800',
     letterSpacing: 1.5,
     textTransform: 'uppercase',
@@ -264,7 +275,7 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 14,
     color: LT.onSurface,
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '500',
   },
 
@@ -308,6 +319,8 @@ const styles = StyleSheet.create({
     backgroundColor: LT.primary,
   },
   ctaText: {
+    flexShrink: 1,
+    textAlign: 'center',
     color: LT.onPrimary,
     fontSize: 16,
     fontWeight: '800',

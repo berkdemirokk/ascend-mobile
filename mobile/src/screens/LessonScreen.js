@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import {
   View,
+  ScrollView,
   Text,
   
   
@@ -1019,7 +1020,7 @@ export default function LessonScreen({ navigation, route }) {
         />
 
         {showCelebration && (
-          <View style={styles.celebration}>
+          <View style={styles.celebration} accessibilityViewIsModal>
             {/* Confetti burst overlays the entire celebration screen.
                 Fires once per `showCelebration` true→false→true cycle
                 (key = lessonId so chained lessons each get their own
@@ -1029,200 +1030,202 @@ export default function LessonScreen({ navigation, route }) {
                 visually flat' finding. */}
             <ConfettiBurst trigger={lessonId} />
 
-            {/* Top bar with title */}
-            <View style={styles.celebrationTopBar}>
-              <View style={{ width: 40 }} />
-              <Text style={styles.celebrationTopTitle}>
-                {t('lesson.completeTitle', 'Lesson Complete')}
-              </Text>
-              <View style={{ width: 40 }} />
-            </View>
+            <ScrollView contentContainerStyle={{ flexGrow: 1 }}>
+              {/* Top bar with title */}
+              <View style={styles.celebrationTopBar}>
+                <View style={{ width: 40 }} />
+                <Text accessibilityRole="header" style={styles.celebrationTopTitle}>
+                  {t('lesson.completeTitle', 'Lesson Complete')}
+                </Text>
+                <View style={{ width: 40 }} />
+              </View>
 
-            {/* Centered content */}
-            <View style={styles.celebrationCenter}>
-              <View style={styles.celebrationEmojiWrap} pointerEvents="none">
+              {/* Centered content */}
+              <View style={styles.celebrationCenter}>
+                <View style={styles.celebrationEmojiWrap} pointerEvents="none">
+                  <Animated.Text
+                    style={[
+                      styles.celebrationEmoji,
+                      { transform: [{ scale: celebrationScale }] },
+                    ]}
+                  >
+                    🔥
+                  </Animated.Text>
+                  <View style={styles.celebrationRing} />
+                </View>
                 <Animated.Text
                   style={[
-                    styles.celebrationEmoji,
-                    { transform: [{ scale: celebrationScale }] },
+                    styles.celebrationXP,
+                    { transform: [{ translateY: xpY }] },
                   ]}
                 >
-                  🔥
+                  +{_lessonReward?.totalXp ?? (15 + correctCount * 5)} XP
                 </Animated.Text>
-                <View style={styles.celebrationRing} />
-              </View>
-              <Animated.Text
-                style={[
-                  styles.celebrationXP,
-                  { transform: [{ translateY: xpY }] },
-                ]}
-              >
-                +{_lessonReward?.totalXp ?? (15 + correctCount * 5)} XP
-              </Animated.Text>
-              <Text style={styles.celebrationHeading}>
-                {t('lesson.greatWork', 'Harika iş!')}
-              </Text>
-              <Text style={styles.celebrationSubtitle}>
-                {t(
-                  'lesson.completeFooter',
-                  'Disiplin yolunda bir adım daha attın.',
+                <Text style={styles.celebrationHeading}>
+                  {t('lesson.greatWork', 'Harika iş!')}
+                </Text>
+                <Text style={styles.celebrationSubtitle}>
+                  {t(
+                    'lesson.completeFooter',
+                    'Disiplin yolunda bir adım daha attın.',
+                  )}
+                </Text>
+                {/* Quiz score chip */}
+                {quiz.length > 0 && (
+                  <View style={styles.celebrationStatPill}>
+                    <MaterialIcons name="quiz" size={14} color="#10B981" />
+                    <Text style={styles.celebrationStatText}>
+                      {correctCount}/{quiz.length} {t('lesson.correct', 'doğru')}
+                    </Text>
+                  </View>
                 )}
-              </Text>
-              {/* Quiz score chip */}
-              {quiz.length > 0 && (
-                <View style={styles.celebrationStatPill}>
-                  <MaterialIcons name="quiz" size={14} color="#10B981" />
-                  <Text style={styles.celebrationStatText}>
-                    {correctCount}/{quiz.length} {t('lesson.correct', 'doğru')}
-                  </Text>
-                </View>
-              )}
 
-              {/* Momentum chain badge — fires when the just-completed
-                  lesson was the 2nd, 3rd, 4th, or 5th+ in this session.
-                  The bonus XP has already been added to totalXP by the
-                  reducer; this surface is purely to make the user FEEL
-                  the chain reward, which is what hooks them into the
-                  next lesson too. Visible for ~5s then auto-cleared. */}
-              {_momentumToast ? (
-                <View style={styles.momentumBadge}>
-                  <MaterialIcons name="bolt" size={16} color="#FDE047" />
-                  <Text style={styles.momentumBadgeText}>
-                    {t(
-                      'lesson.momentumChain',
-                      'MOMENTUM × {{count}} — +{{xp}} XP',
-                      {
-                        count: _momentumToast.chainCount,
-                        xp: _momentumToast.bonusXp,
-                      },
-                    )}
-                  </Text>
-                </View>
-              ) : null}
-
-              {/* "Today you learned" takeaway card — surfaces the first
-                  sentence of the teaching as a one-line summary. User
-                  feedback: "they solve the quiz but the point is unclear."
-                  This card directly answers "what did I just learn?"
-                  Without it the celebration was all dopamine and no
-                  cognition — feels like a game, not learning. */}
-              {(() => {
-                const teachingText = t(`${i18nBase}.teaching`, '');
-                if (!teachingText) return null;
-                const firstSentence = teachingText
-                  .split(/[.!?](?=\s|$)/)
-                  .map((s) => s.trim())
-                  .filter((s) => s.length > 10)[0];
-                if (!firstSentence) return null;
-                return (
-                  <View style={styles.takeawayCard}>
-                    <Text style={styles.takeawayLabel}>
-                      🎯 {t('lesson.takeawayLabel', 'BUGÜN ÖĞRENDİN')}
-                    </Text>
-                    <Text style={styles.takeawayBody}>{firstSentence}.</Text>
-                  </View>
-                );
-              })()}
-
-              {/* Reflection Mirror — surfaces a curated quote that
-                  echoes the user's journal entry. The app shows it
-                  "heard" them. Empathy hook; the strongest single
-                  retention lever for any journaling app. */}
-              {mirrorQuote ? (
-                <View style={styles.mirrorCard}>
-                  <Text style={styles.mirrorLabel}>
-                    {t('lesson.mirrorLabel', 'A SAGE RESPONDS')}
-                  </Text>
-                  <Text style={styles.mirrorQuote}>{mirrorQuote}</Text>
-                </View>
-              ) : null}
-
-              {/* Lesson Cliffhanger — teases the title of the NEXT
-                  lesson so the user closes the loop tomorrow. Curiosity
-                  gap (Zeigarnik effect) is the cheapest, strongest
-                  return-tomorrow hook a habit app can deploy. */}
-              {(() => {
-                const nextOrder = (lesson?.order || 0) + 1;
-                if (!path || nextOrder > path.duration) return null;
-                // Lesson titles live at lessons.<pathId>.<order>.title
-                // (nested object in locale JSON), not the flat
-                // lessons.<pathId-order>.title that the lesson id
-                // looks like.
-                const nextKey = `lessons.${path.id}.${nextOrder}.title`;
-                const nextTitle = t(nextKey, '');
-                if (!nextTitle || nextTitle === nextKey) {
-                  return null;
-                }
-                return (
-                  <View style={styles.cliffhanger}>
-                    <Text style={styles.cliffhangerLabel}>
-                      {t('lesson.tomorrowTeaser', 'TOMORROW')}
-                    </Text>
-                    <Text style={styles.cliffhangerTitle} numberOfLines={2}>
-                      {nextTitle}
+                {/* Momentum chain badge — fires when the just-completed
+                    lesson was the 2nd, 3rd, 4th, or 5th+ in this session.
+                    The bonus XP has already been added to totalXP by the
+                    reducer; this surface is purely to make the user FEEL
+                    the chain reward, which is what hooks them into the
+                    next lesson too. Visible for ~5s then auto-cleared. */}
+                {_momentumToast ? (
+                  <View style={styles.momentumBadge}>
+                    <MaterialIcons name="bolt" size={16} color="#FDE047" />
+                    <Text style={styles.momentumBadgeText}>
+                      {t(
+                        'lesson.momentumChain',
+                        'MOMENTUM × {{count}} — +{{xp}} XP',
+                        {
+                          count: _momentumToast.chainCount,
+                          xp: _momentumToast.bonusXp,
+                        },
+                      )}
                     </Text>
                   </View>
-                );
-              })()}
-            </View>
-
-            {/* CTA buttons */}
-            <View style={styles.celebrationCTAs}>
-              {/* Sage Mode — premium-only deep session entry. Visible
-                  to all so free users see the perk; tapping opens
-                  paywall for free, opens SageMode modal for premium. */}
-              <TouchableOpacity
-                onPress={() => {
-                  if (!isPremium) {
-                    navigation.navigate('Paywall', { source: 'sage_mode' });
-                  } else {
-                    setSageModeVisible(true);
-                  }
-                }}
-                activeOpacity={0.85}
-                style={styles.sageBtn}
-              >
-                <MaterialIcons name="self-improvement" size={18} color="#FDE047" />
-                <Text style={styles.sageBtnText}>
-                  {t('sage.openCta', 'SAGE MODE · DEEP SESSION')}
-                </Text>
-                {!isPremium ? (
-                  <MaterialIcons name="lock" size={14} color="#FDE047" />
                 ) : null}
-              </TouchableOpacity>
 
-              <TouchableOpacity
-                onPress={handleNextLesson}
-                activeOpacity={0.9}
-                style={styles.celebrationPrimaryShadow}
-              >
-                <LinearGradient
-                  colors={[LT.primaryContainer, LT.primaryContainer]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
-                  style={styles.celebrationPrimaryBtn}
+                {/* "Today you learned" takeaway card — surfaces the first
+                    sentence of the teaching as a one-line summary. User
+                    feedback: "they solve the quiz but the point is unclear."
+                    This card directly answers "what did I just learn?"
+                    Without it the celebration was all dopamine and no
+                    cognition — feels like a game, not learning. */}
+                {(() => {
+                  const teachingText = t(`${i18nBase}.teaching`, '');
+                  if (!teachingText) return null;
+                  const firstSentence = teachingText
+                    .split(/[.!?](?=\s|$)/)
+                    .map((s) => s.trim())
+                    .filter((s) => s.length > 10)[0];
+                  if (!firstSentence) return null;
+                  return (
+                    <View style={styles.takeawayCard}>
+                      <Text style={styles.takeawayLabel}>
+                        🎯 {t('lesson.takeawayLabel', 'BUGÜN ÖĞRENDİN')}
+                      </Text>
+                      <Text style={styles.takeawayBody}>{firstSentence}.</Text>
+                    </View>
+                  );
+                })()}
+
+                {/* Reflection Mirror — surfaces a curated quote that
+                    echoes the user's journal entry. The app shows it
+                    "heard" them. Empathy hook; the strongest single
+                    retention lever for any journaling app. */}
+                {mirrorQuote ? (
+                  <View style={styles.mirrorCard}>
+                    <Text style={styles.mirrorLabel}>
+                      {t('lesson.mirrorLabel', 'A SAGE RESPONDS')}
+                    </Text>
+                    <Text style={styles.mirrorQuote}>{mirrorQuote}</Text>
+                  </View>
+                ) : null}
+
+                {/* Lesson Cliffhanger — teases the title of the NEXT
+                    lesson so the user closes the loop tomorrow. Curiosity
+                    gap (Zeigarnik effect) is the cheapest, strongest
+                    return-tomorrow hook a habit app can deploy. */}
+                {(() => {
+                  const nextOrder = (lesson?.order || 0) + 1;
+                  if (!path || nextOrder > path.duration) return null;
+                  // Lesson titles live at lessons.<pathId>.<order>.title
+                  // (nested object in locale JSON), not the flat
+                  // lessons.<pathId-order>.title that the lesson id
+                  // looks like.
+                  const nextKey = `lessons.${path.id}.${nextOrder}.title`;
+                  const nextTitle = t(nextKey, '');
+                  if (!nextTitle || nextTitle === nextKey) {
+                    return null;
+                  }
+                  return (
+                    <View style={styles.cliffhanger}>
+                      <Text style={styles.cliffhangerLabel}>
+                        {t('lesson.tomorrowTeaser', 'TOMORROW')}
+                      </Text>
+                      <Text style={styles.cliffhangerTitle} numberOfLines={2}>
+                        {nextTitle}
+                      </Text>
+                    </View>
+                  );
+                })()}
+              </View>
+
+              {/* CTA buttons */}
+              <View style={styles.celebrationCTAs}>
+                {/* Sage Mode — premium-only deep session entry. Visible
+                    to all so free users see the perk; tapping opens
+                    paywall for free, opens SageMode modal for premium. */}
+                <TouchableOpacity
+                  onPress={() => {
+                    if (!isPremium) {
+                      navigation.navigate('Paywall', { source: 'sage_mode' });
+                    } else {
+                      setSageModeVisible(true);
+                    }
+                  }}
+                  activeOpacity={0.85}
+                  style={styles.sageBtn}
                 >
-                  <Text style={styles.celebrationPrimaryText}>
-                    {nextChainBonus > 0
-                      ? t('lesson.nextLessonBonus', 'SIRADAKİNİ DE YAP · +{{xp}} XP', {
-                          xp: nextChainBonus,
-                        })
-                      : t('lesson.nextLesson', 'Sonraki Dersi Başla')}
+                  <MaterialIcons name="self-improvement" size={18} color="#FDE047" />
+                  <Text style={styles.sageBtnText}>
+                    {t('sage.openCta', 'SAGE MODE · DEEP SESSION')}
                   </Text>
-                  <MaterialIcons name="arrow-forward" size={20} color={LT.onPrimary} />
-                </LinearGradient>
-              </TouchableOpacity>
+                  {!isPremium ? (
+                    <MaterialIcons name="lock" size={14} color="#FDE047" />
+                  ) : null}
+                </TouchableOpacity>
 
-              <TouchableOpacity
-                onPress={handleCelebrationContinue}
-                activeOpacity={0.7}
-                style={styles.celebrationSecondaryBtn}
-              >
-                <Text style={styles.celebrationSecondaryText}>
-                  {t('lesson.backToPath', 'Yola Dön')}
-                </Text>
-              </TouchableOpacity>
-            </View>
+                <TouchableOpacity
+                  onPress={handleNextLesson}
+                  activeOpacity={0.9}
+                  style={styles.celebrationPrimaryShadow}
+                >
+                  <LinearGradient
+                    colors={[LT.primaryContainer, LT.primaryContainer]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    style={styles.celebrationPrimaryBtn}
+                  >
+                    <Text style={styles.celebrationPrimaryText}>
+                      {nextChainBonus > 0
+                        ? t('lesson.nextLessonBonus', 'SIRADAKİNİ DE YAP · +{{xp}} XP', {
+                            xp: nextChainBonus,
+                          })
+                        : t('lesson.nextLesson', 'Sonraki Dersi Başla')}
+                    </Text>
+                    <MaterialIcons name="arrow-forward" size={20} color={LT.onPrimary} />
+                  </LinearGradient>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  onPress={handleCelebrationContinue}
+                  activeOpacity={0.7}
+                  style={styles.celebrationSecondaryBtn}
+                >
+                  <Text style={styles.celebrationSecondaryText}>
+                    {t('lesson.backToPath', 'Yola Dön')}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </ScrollView>
           </View>
         )}
       </View>
@@ -1385,6 +1388,8 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
   },
   sageBtnText: {
+    flexShrink: 1,
+    textAlign: 'center',
     color: '#7C2D12',
     fontSize: 12,
     fontWeight: '900',
@@ -1441,10 +1446,13 @@ const styles = StyleSheet.create({
     backgroundColor: LT.background,
   },
   celebrationTopTitle: {
+    flexShrink: 1,
+    textAlign: 'center',
     color: LT.onSurface, fontSize: 17, fontWeight: '700',
   },
   celebrationCenter: {
-    flex: 1,
+    flexGrow: 1,
+    paddingVertical: 20,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 20,
@@ -1554,6 +1562,8 @@ const styles = StyleSheet.create({
     borderRadius: 18,
   },
   celebrationPrimaryText: {
+    flexShrink: 1,
+    textAlign: 'center',
     color: LT.onPrimary,
     fontSize: 16,
     fontWeight: '800',

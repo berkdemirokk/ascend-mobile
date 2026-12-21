@@ -223,7 +223,10 @@ async function main() {
   assert(find(noQuiz.render(), 'CommitPhase'), 'Lessons without a quiz go directly to commitment');
   find(noQuiz.render(), 'CommitPhase').props.setActionDone(true);
   await cta(noQuiz.render()).props.onPress();
-  await celebrationContinue(noQuiz.render()).props.onPress();
+  const summary = elements(noQuiz.render()).find(node => node.props.accessibilityViewIsModal);
+  const scroll = find(summary, 'ScrollView');
+  assert(celebrationContinue(scroll), 'Long lesson summaries must scroll through the final action');
+  await celebrationContinue(scroll).props.onPress();
   assert.equal(noQuiz.hookCancellations(), 1, 'First completed lesson cancels first-week reminders');
   noQuiz.timers.find(timer => timer.delay === 250).fn();
   assert.deepEqual(noQuiz.navigations, [['Assessment', { mode: 'baseline' }]]);
