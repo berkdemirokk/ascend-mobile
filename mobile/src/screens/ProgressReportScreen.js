@@ -90,8 +90,8 @@ export default function ProgressReportScreen({ navigation }) {
   // Count lessons completed AFTER the baseline timestamp. We can't
   // know per-lesson timestamps (pathProgress.completed is an array of
   // lessonIds with no times), so we use lessonHistory which IS date-
-  // keyed — sum the counts for every date >= baseline date. Same
-  // approach for reflections and deck completions.
+  // keyed — sum the counts for every date >= baseline date. Deck completions use the same dates.
+  // Reflections have no timestamps, so show their lifetime total.
   const baselineDate = new Date(baselineAssessment.ts || 0)
     .toISOString()
     .slice(0, 10);
@@ -187,14 +187,14 @@ export default function ProgressReportScreen({ navigation }) {
             anchor is just mood, not measurement'. Fixes that. */}
         <View style={styles.objectiveBlock}>
           <Text accessibilityRole="header" style={styles.objectiveHeader}>
-            {t('progressReport.objectiveLabel', 'ÖLÇÜLEBİLİR İLERLEME')}
+            {t('progressReport.objectiveLabel', 'İlerleme özeti')}
           </Text>
           <View style={styles.objectiveGrid}>
             {[
-              [t('progressReport.lessonsLabel', 'DERS'), lessonsSinceBaseline],
-              [t('progressReport.streakLabel', 'GÜN SERİ'), currentStreak || 0],
-              [t('progressReport.reflectionsLabel', 'YANSIMA'), reflectionsCount],
-              [t('progressReport.decksLabel', 'DESTE'), deckCompletionsSinceBaseline],
+              [t('progressReport.lessonsLabel', 'Ders'), lessonsSinceBaseline],
+              [t('progressReport.streakLabel', 'Seri (gün)'), currentStreak || 0],
+              [t('progressReport.reflectionsLabel', 'Toplam not'), reflectionsCount],
+              [t('progressReport.decksLabel', 'Deste'), deckCompletionsSinceBaseline],
             ].map(([label, value]) => (
               <View
                 key={label}
@@ -211,7 +211,7 @@ export default function ProgressReportScreen({ navigation }) {
           <Text style={styles.objectiveFooter}>
             {t(
               'progressReport.objectiveFooter',
-              '{{days}} günde — sayılar yalan söylemez.',
+              'Ders ve deste dönemi · {{days}} gün',
               { days: daysElapsed },
             )}
           </Text>
