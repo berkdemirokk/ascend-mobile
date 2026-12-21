@@ -28,17 +28,21 @@ function verifyDependencyBehavior() {
   }
   // Exercise the real Expo CLI schema consumers against the Zod override.
   const cliRoot = path.dirname(require.resolve('@expo/cli/package.json', { paths: [path.dirname(require.resolve('expo/package.json'))] }));
-  const { PluginSchema, DevToolsPluginOutputSchema } = require(path.join(cliRoot, 'build/src/start/server/DevToolsPlugin.schema.js'));
-  const { createMCPDevToolsExtensionSchema } = require(path.join(cliRoot, 'build/src/start/server/createMCPDevToolsExtensionSchema.js'));
-  const plugin = PluginSchema.parse({ packageName: 'fixture', packageRoot: '/fixture', cliExtensions: {
+  const { PluginSchema, DevToolsPluginOutputSchema } = require(path.join(cliRoot, 'build/src/start/server/devtools/DevToolsPlugin.schema.js'));
+  const { createMCPDevToolsExtensionSchema } = require(path.join(cliRoot, 'build/src/start/server/mcp/createMCPDevToolsExtensionSchema.js'));
+  const { validate } = require(require.resolve('@expo/schema-utils', { paths: [cliRoot] }));
+  const plugin = { packageName: 'fixture', packageRoot: '/fixture', cliExtensions: {
     description: 'Fixture', entryPoint: 'index.js', commands: [{ name: 'inspect', title: 'Inspect', environments: ['cli'],
       parameters: [{ name: 'count', type: 'number' }] }],
-  } });
-  const schema = createMCPDevToolsExtensionSchema(plugin);
+  } };
+  validate(PluginSchema, plugin);
+  assert.throws(() => validate(PluginSchema, {}));
+  const schema = createMCPDevToolsExtensionSchema(plugin, require('zod'));
   assert.equal(schema.safeParse({ command: 'inspect', count: 2 }).success, true);
   assert.equal(schema.safeParse({ command: 'inspect', count: 'wrong' }).success, false);
   assert.equal(schema.safeParse({ command: 'inspect', unexpected: 1 }).success, false);
-  assert.equal(DevToolsPluginOutputSchema.safeParse([{ type: 'text', text: 'ok', level: 'info' }]).success, true);
+  validate(DevToolsPluginOutputSchema, [{ type: 'text', text: 'ok', level: 'info' }]);
+  assert.throws(() => validate(DevToolsPluginOutputSchema, 'invalid'));
   console.log('[security] Signature rejection, valid signatures, and Expo Zod consumers verified');
 }
 if (require.main === module) verifyDependencyBehavior();
