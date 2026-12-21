@@ -485,52 +485,39 @@ export default function PaywallScreen({ navigation, route }) {
           </View>
         ) : (
           <View style={styles.priceCards}>
-            {packages.yearly ? (
-              <TouchableOpacity
-                onPress={() => setSelected('yearly')}
-                activeOpacity={0.85}
-                style={[
-                  styles.priceCard,
-                  styles.priceCardYearly,
-                  selected === 'yearly' && styles.priceCardYearlyActive,
-                ]}
-              >
-                <View style={styles.bestValueBadge}>
-                  <Text style={styles.bestValueText}>
-                    {t(variant?.bestValueBadge || 'paywall.bestValue', 'EN İYİ FİYAT')}
-                  </Text>
-                </View>
-                <Text style={styles.pricePeriodYearly}>
-                  {t('paywall.yearly', 'YILLIK').toUpperCase()}
-                </Text>
-                <Text style={styles.priceAmountYearly}>{yearlyPrice}</Text>
-                <Text style={styles.pricePerMonthYearly}>
-                  {t('paywall.pricePerMonth', '{{price}} / ay', {
-                    price: yearlyPerMonth,
-                  })}
-                </Text>
-              </TouchableOpacity>
-            ) : null}
-
-            {packages.monthly ? (
-              <TouchableOpacity
-                onPress={() => setSelected('monthly')}
-                activeOpacity={0.85}
-                style={[
-                  styles.priceCard,
-                  styles.priceCardMonthly,
-                  selected === 'monthly' && styles.priceCardMonthlyActive,
-                ]}
-              >
-                <Text style={styles.pricePeriod}>
-                  {t('paywall.monthly', 'AYLIK').toUpperCase()}
-                </Text>
-                <Text style={styles.priceAmount}>{monthlyPrice}</Text>
-                <Text style={styles.pricePerMonth}>
-                  {t('paywall.billedMonthly', 'Her ay faturalandırılır')}
-                </Text>
-              </TouchableOpacity>
-            ) : null}
+            {['yearly', 'monthly'].map((period) => {
+              if (!packages[period]) return null;
+              const active = selected === period;
+              const yearly = period === 'yearly';
+              const label = yearly ? t('paywall.yearly', 'Yıllık') : t('paywall.monthly', 'Aylık');
+              const price = yearly ? yearlyPrice : monthlyPrice;
+              const detail = yearly
+                ? t('paywall.pricePerMonth', '{{price}} / ay', { price: yearlyPerMonth })
+                : t('paywall.billedMonthly', 'Her ay faturalandırılır');
+              return (
+                <TouchableOpacity
+                  key={period}
+                  accessibilityRole="radio"
+                  aria-checked={active}
+                  accessibilityState={{ checked: active, disabled: packagesBusy }}
+                  accessibilityLabel={[label, price, detail].join(', ')}
+                  disabled={packagesBusy}
+                  onPress={() => setSelected(period)}
+                  activeOpacity={0.85}
+                  style={[styles.priceCard, active && styles.priceCardActive]}
+                >
+                  <MaterialIcons name={active ? 'radio-button-checked' : 'radio-button-unchecked'}
+                    size={24} color={active ? LT.primary : LT.onSurfaceVariant} />
+                  <View style={styles.priceDetails}>
+                    <View style={styles.priceLine}>
+                      <Text style={styles.pricePeriod}>{label}</Text>
+                      <Text style={styles.priceAmount}>{price}</Text>
+                    </View>
+                    <Text style={styles.pricePerMonth}>{detail}</Text>
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
           </View>
         )}
 
@@ -644,9 +631,9 @@ const styles = StyleSheet.create({
     paddingTop: 12,
   },
   closeBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: LT.surfaceContainer,
     alignItems: 'center',
     justifyContent: 'center',
@@ -804,104 +791,21 @@ const styles = StyleSheet.create({
   retryText: { color: LT.onPrimary, fontSize: 13, fontWeight: '800' },
 
   // Price cards
-  priceCards: {
-    flexDirection: 'row',
-    gap: 12,
-    width: '100%',
-    maxWidth: 420,
-    marginBottom: 24,
-  },
+  priceCards: { gap: 12, width: '100%', maxWidth: 420, marginBottom: 20 },
   priceCard: {
-    flex: 1,
-    borderRadius: 18,
-    padding: 18,
-    paddingTop: 22,
-    alignItems: 'center',
-    minHeight: 130,
+    flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16,
+    borderRadius: 18, borderWidth: 2, borderColor: LT.outlineVariant,
+    backgroundColor: LT.surfaceContainerLowest, minHeight: 82,
   },
-  // Yearly = solid red bg
-  priceCardYearly: {
-    backgroundColor: LT.primaryContainer,
-    borderWidth: 2,
-    borderColor: LT.primaryContainer,
-    shadowColor: LT.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.18,
-    shadowRadius: 14,
+  priceCardActive: { borderColor: LT.primary },
+  priceDetails: { flex: 1, gap: 5 },
+  priceLine: {
+    flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline',
+    justifyContent: 'space-between', columnGap: 10, rowGap: 4,
   },
-  priceCardYearlyActive: {
-    borderColor: LT.primary,
-    borderWidth: 3,
-    shadowOpacity: 0.28,
-  },
-  // Monthly = white bg, thin black border
-  priceCardMonthly: {
-    backgroundColor: LT.surfaceContainerLowest,
-    borderWidth: 1,
-    borderColor: LT.onSurface,
-  },
-  priceCardMonthlyActive: {
-    borderColor: LT.primary,
-    borderWidth: 3,
-  },
-  bestValueBadge: {
-    position: 'absolute',
-    top: -10,
-    right: -6,
-    backgroundColor: '#000000',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-  },
-  bestValueText: {
-    color: '#FFFFFF',
-    fontSize: 10,
-    fontWeight: '900',
-    letterSpacing: 1.2,
-  },
-  // Monthly text
-  pricePeriod: {
-    color: LT.onSurfaceVariant,
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 1.5,
-    marginBottom: 4,
-  },
-  priceAmount: {
-    color: LT.onSurface,
-    fontSize: 30,
-    fontWeight: '900',
-    letterSpacing: 0,
-  },
-  pricePerMonth: {
-    color: LT.onSurfaceVariant,
-    fontSize: 11,
-    fontWeight: '500',
-    marginTop: 2,
-    textAlign: 'center',
-  },
-  // Yearly text (white on red)
-  pricePeriodYearly: {
-    color: LT.onPrimary,
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 1.5,
-    marginBottom: 4,
-  },
-  priceAmountYearly: {
-    color: LT.onPrimary,
-    fontSize: 30,
-    fontWeight: '900',
-    letterSpacing: 0,
-  },
-  pricePerMonthYearly: {
-    color: LT.onPrimary,
-    fontSize: 11,
-    fontWeight: '600',
-    marginTop: 2,
-    textAlign: 'center',
-    opacity: 0.9,
-  },
+  pricePeriod: { fontSize: 16, fontWeight: '700', color: LT.onSurface },
+  priceAmount: { fontSize: 22, fontWeight: '800', color: LT.onSurface, maxWidth: '100%' },
+  pricePerMonth: { fontSize: 14, lineHeight: 20, color: LT.onSurfaceVariant },
 
   // CTA
   ctaShadow: {

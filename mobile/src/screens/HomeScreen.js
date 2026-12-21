@@ -508,85 +508,6 @@ export default function HomeScreen({ navigation }) {
           </Text>
         </View>
 
-        {/* Streak Hero Card */}
-        <StreakHeroCard
-          currentStreak={currentStreak}
-          longestStreak={longestStreak}
-          onPress={() => setStreakInfoVisible(true)}
-        />
-
-        {/* Empathy banner shown the first time the user opens Home
-            after losing a real streak (>=3 days). Persists across app
-            restarts; dismissed by tapping × or by starting a fresh
-            lesson. The cold "STREAK: 1" reset moment is the textbook
-            churn trigger in habit apps — this softens it.
-
-            Streak Repair: if the rewarded-ad SDK is loaded we surface
-            a secondary CTA that, on EARNED_REWARD, dispatches
-            RESTORE_STREAK_FROM_REPAIR to put the lost streak back.
-            Free users only — premium users would already have
-            streakFreezes to absorb the miss; offering them a rewarded
-            ad would be a worse experience than what their plan promises. */}
-        {_streakLostInfo ? (
-          <StreakLostBanner
-            info={_streakLostInfo}
-            repairAvailable={!isPremium}
-            repairLoading={streakRepairLoading}
-            onRestart={() => {
-              clearStreakLostInfo();
-              if (currentLesson) {
-                attemptStartLesson(currentLesson.pathId, currentLesson.id);
-              }
-            }}
-            onRepair={async () => {
-              if (streakRepairLoading) return;
-              setStreakRepairLoading(true);
-              try {
-                const ready = await waitForRewardedAd();
-                if (!ready) {
-                  Alert.alert(
-                    t('ads.notReadyTitle', 'Reklam hazirlaniyor'),
-                    t(
-                      'streakLost.repairAdNotReady',
-                      'Odullu reklam henuz hazir degil. Birazdan tekrar dene ya da bugunku dersi baslat.',
-                    ),
-                  );
-                  return;
-                }
-                const earned = await showRewarded();
-                if (earned) {
-                  restoreStreakFromRepair();
-                  // Reload a fresh rewarded ad for the next eligible
-                  // moment (other surfaces or another lost-streak event).
-                  loadRewarded().catch(() => {});
-                } else {
-                  Alert.alert(
-                    t('ads.rewardNotEarnedTitle', 'Odul alinmadi'),
-                    t(
-                      'streakLost.repairAdNoReward',
-                      'Zinciri geri almak icin reklam tamamlanmis olmali.',
-                    ),
-                  );
-                }
-              } catch {
-                Alert.alert(
-                  t('ads.notReadyTitle', 'Reklam hazirlaniyor'),
-                  t(
-                    'streakLost.repairAdNotReady',
-                    'Odullu reklam henuz hazir degil. Birazdan tekrar dene ya da bugunku dersi baslat.',
-                  ),
-                );
-              } finally {
-                setStreakRepairLoading(false);
-              }
-            }}
-            onDismiss={clearStreakLostInfo}
-          />
-        ) : null}
-
-        {/* Habit chain — last 7 days */}
-        <HabitChain chainDays={chainDays} />
-
         <View style={[styles.ctaCard, todayCompleted && styles.ctaCardDone]}>
           <View style={styles.ctaCardHeader}>
             <Text style={styles.ctaCardLabel}>
@@ -726,6 +647,85 @@ export default function HomeScreen({ navigation }) {
             </TouchableOpacity>
           )}
         </View>
+
+        {/* Streak Hero Card */}
+        <StreakHeroCard
+          currentStreak={currentStreak}
+          longestStreak={longestStreak}
+          onPress={() => setStreakInfoVisible(true)}
+        />
+
+        {/* Empathy banner shown the first time the user opens Home
+            after losing a real streak (>=3 days). Persists across app
+            restarts; dismissed by tapping × or by starting a fresh
+            lesson. The cold "STREAK: 1" reset moment is the textbook
+            churn trigger in habit apps — this softens it.
+
+            Streak Repair: if the rewarded-ad SDK is loaded we surface
+            a secondary CTA that, on EARNED_REWARD, dispatches
+            RESTORE_STREAK_FROM_REPAIR to put the lost streak back.
+            Free users only — premium users would already have
+            streakFreezes to absorb the miss; offering them a rewarded
+            ad would be a worse experience than what their plan promises. */}
+        {_streakLostInfo ? (
+          <StreakLostBanner
+            info={_streakLostInfo}
+            repairAvailable={!isPremium}
+            repairLoading={streakRepairLoading}
+            onRestart={() => {
+              clearStreakLostInfo();
+              if (currentLesson) {
+                attemptStartLesson(currentLesson.pathId, currentLesson.id);
+              }
+            }}
+            onRepair={async () => {
+              if (streakRepairLoading) return;
+              setStreakRepairLoading(true);
+              try {
+                const ready = await waitForRewardedAd();
+                if (!ready) {
+                  Alert.alert(
+                    t('ads.notReadyTitle', 'Reklam hazirlaniyor'),
+                    t(
+                      'streakLost.repairAdNotReady',
+                      'Odullu reklam henuz hazir degil. Birazdan tekrar dene ya da bugunku dersi baslat.',
+                    ),
+                  );
+                  return;
+                }
+                const earned = await showRewarded();
+                if (earned) {
+                  restoreStreakFromRepair();
+                  // Reload a fresh rewarded ad for the next eligible
+                  // moment (other surfaces or another lost-streak event).
+                  loadRewarded().catch(() => {});
+                } else {
+                  Alert.alert(
+                    t('ads.rewardNotEarnedTitle', 'Odul alinmadi'),
+                    t(
+                      'streakLost.repairAdNoReward',
+                      'Zinciri geri almak icin reklam tamamlanmis olmali.',
+                    ),
+                  );
+                }
+              } catch {
+                Alert.alert(
+                  t('ads.notReadyTitle', 'Reklam hazirlaniyor'),
+                  t(
+                    'streakLost.repairAdNotReady',
+                    'Odullu reklam henuz hazir degil. Birazdan tekrar dene ya da bugunku dersi baslat.',
+                  ),
+                );
+              } finally {
+                setStreakRepairLoading(false);
+              }
+            }}
+            onDismiss={clearStreakLostInfo}
+          />
+        ) : null}
+
+        {/* Habit chain — last 7 days */}
+        <HabitChain chainDays={chainDays} />
 
         {/* Daily Deck CTA — bite-sized morning ritual (~3 minutes
             of 6 micro-cards). Hidden once today's deck is done so
@@ -1178,7 +1178,7 @@ const styles = StyleSheet.create({
 
   greetingBlock: {
     paddingHorizontal: LT_SPACING.containerMargin,
-    paddingTop: 28,
+    paddingTop: 14,
     paddingBottom: 16,
   },
   greetingLabel: {
@@ -1215,7 +1215,8 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   archetypeChipText: {
-    fontSize: 11,
+    flexShrink: 1,
+    fontSize: 13,
     fontWeight: '800',
     color: LT.onSurfaceVariant,
     letterSpacing: 0.3,
@@ -1491,12 +1492,12 @@ const styles = StyleSheet.create({
     marginBottom: 14,
     backgroundColor: LT.surfaceContainerLowest,
     borderRadius: LT_RADIUS.xl,
-    borderWidth: 2,
+    borderWidth: 1,
     borderColor: LT.primaryContainer,
     padding: 20,
     shadowColor: LT.primaryContainer,
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
+    shadowOpacity: 0.06,
     shadowRadius: 18,
     elevation: 6,
   },
@@ -1506,15 +1507,17 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.12,
   },
   ctaCardHeader: {
+    flexWrap: 'wrap',
+    gap: 8,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 10,
   },
   ctaCardLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '900',
-    letterSpacing: 2,
+    letterSpacing: 1,
     color: LT.primaryContainer,
   },
   ctaPathBadge: {
@@ -1529,7 +1532,8 @@ const styles = StyleSheet.create({
     borderColor: LT.outlineVariant,
   },
   ctaPathBadgeText: {
-    fontSize: 10,
+    flexShrink: 1,
+    fontSize: 12,
     fontWeight: '800',
     letterSpacing: 0.8,
     color: LT.onSurfaceVariant,
@@ -1543,10 +1547,10 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   ctaDescription: {
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: '500',
     color: LT.onSurfaceVariant,
-    lineHeight: 19,
+    lineHeight: 22,
     marginBottom: 18,
   },
   missionSteps: {
@@ -1563,7 +1567,7 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
     borderRadius: LT_RADIUS.pill,
     backgroundColor: LT.surfaceContainer,
-    borderWidth: 1,
+    borderWidth: 0,
     borderColor: LT.outlineVariant,
   },
   missionStepDone: {
@@ -1571,7 +1575,7 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(15, 123, 61, 0.20)',
   },
   missionStepText: {
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: '900',
     color: LT.onSurfaceVariant,
     letterSpacing: 0.3,
@@ -1585,11 +1589,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     backgroundColor: LT.primaryContainer,
-    height: 48,
+    minHeight: 52,
+    padding: 12,
     borderRadius: LT_RADIUS.lg,
     shadowColor: LT.primaryContainer,
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.32,
+    shadowOpacity: 0.12,
     shadowRadius: 8,
     elevation: 4,
   },
@@ -1601,12 +1606,16 @@ const styles = StyleSheet.create({
     elevation: 0,
   },
   ctaButtonText: {
+    flexShrink: 1,
+    textAlign: 'center',
     color: LT.onPrimary,
     fontSize: 14,
     fontWeight: '900',
     letterSpacing: 1.5,
   },
   ctaButtonTextSecondary: {
+    flexShrink: 1,
+    textAlign: 'center',
     color: LT.onSurface,
     fontSize: 14,
     fontWeight: '900',
