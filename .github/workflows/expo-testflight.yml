@@ -22,7 +22,7 @@ on:
 jobs:
   build-and-upload:
     if: github.event_name == 'workflow_dispatch' && github.repository == 'berkdemirokk/ascend-mobile' && github.ref == 'refs/heads/release/ascend-mobile-review-1230' && github.sha == inputs.source_sha
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 120
     defaults:
       run:
