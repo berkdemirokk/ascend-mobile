@@ -113,6 +113,7 @@ export default function LessonScreen({ navigation, route }) {
   );
 
   const answerLock = useRef(null);
+  const completionLock = useRef(null);
   const [step, setStep] = useState(STEP.TEACHING);
   const [quizIndex, setQuizIndex] = useState(0);
   const [selectedAnswer, setSelectedAnswer] = useState(null);
@@ -247,12 +248,72 @@ export default function LessonScreen({ navigation, route }) {
     return alreadyCompleted ? completedCount : completedCount + 1;
   };
 
+  const celebrationScale = useRef(new Animated.Value(0)).current;
+  const xpY = useRef(new Animated.Value(0)).current;
+  const stepProgress = useRef(new Animated.Value(0.33)).current;
+
+  // Auto-clear the momentum toast after the celebration has had time
+  // to surface it. Without this, navigating back to a previously-
+  // completed lesson would still show the stale chain badge.
+  useEffect(() => {
+    if (!_momentumToast) return;
+    const id = setTimeout(() => clearMomentumToast(), 5000);
+    return () => clearTimeout(id);
+  }, [_momentumToast, clearMomentumToast]);
+
+  // When the user navigates to a different lesson via navigation.replace
+  // (e.g. "Sıradakini de yap" → next lesson same screen instance), React
+  // Native keeps the SAME screen component mounted — only `route.params`
+  // changes. Without resetting per-lesson state, page-3 of lesson N
+  // would show as page-1 of lesson N+1, or worse: `completing=true`
+  // would persist and PERMANENTLY disable the Complete button on the
+  // next lesson (the user's primary complaint: "tamamlandı basılmıyo").
+  //
+  // We deliberately reset ONLY per-lesson UI/quiz state — global app
+  // context (XP, streak, pathProgress) belongs in AppContext and is
+  // not touched here. The `mountedRef` is NOT reset; it's tied to
+  // the actual component lifecycle, not the lesson swap.
+  useEffect(() => {
+    answerLock.current = null;
+    completionLock.current = null;
+    setStep(STEP.TEACHING);
+    setTeachingPageIdx(0);
+    setQuizIndex(0);
+    setSelectedAnswer(null);
+    setRevealed(false);
+    setCorrectCount(0);
+    setReflection('');
+    setActionDone(false);
+    setCompleting(false);              // ← the dead-button cause
+    setShowCelebration(false);
+    setMilestoneVisible(false);
+    setMilestoneStreak(0);
+    setPathSceneVisible(false);
+    setPathSceneStage(0);
+    setSageModeVisible(false);
+    setOutOfHeartsVisible(false);
+    setMirrorQuote(null);
+    setRecording(false);
+    setRecordingUri(null);
+    // Reset celebration scale + xpY refs so the next lesson's
+    // celebration animation starts from its base instead of the prior
+    // lesson's end state.
+    try {
+      celebrationScale.setValue(0);
+      xpY.setValue(0);
+    } catch {}
+    // Reset the post-lesson run guard so next lesson can fire it once.
+    postLessonFlowRanRef.current = false;
+  }, [lessonId]);
+
   // Mount-time hearts guard: if a free user lands on a Lesson with 0
   // hearts (e.g. tapped Home "next lesson" card, deep-linked from
   // notification), bounce them out IMMEDIATELY with the OutOfHearts
   // modal. Skipped during the new-user grace period because hearts
   // aren't being consumed there anyway.
   //
+  // Run after the per-lesson reset so a cold open / route replacement
+  // cannot clear the gate set for a free user with zero hearts.
   // NOTE: `alreadyCompleted` is declared *above* this effect on purpose —
   // it used to be declared below, creating a TDZ ordering risk where the
   // mount-time read of `alreadyCompleted` happened before its `const`
@@ -291,63 +352,6 @@ export default function LessonScreen({ navigation, route }) {
     navigation,
     t,
   ]);
-
-  const celebrationScale = useRef(new Animated.Value(0)).current;
-  const xpY = useRef(new Animated.Value(0)).current;
-  const stepProgress = useRef(new Animated.Value(0.33)).current;
-
-  // Auto-clear the momentum toast after the celebration has had time
-  // to surface it. Without this, navigating back to a previously-
-  // completed lesson would still show the stale chain badge.
-  useEffect(() => {
-    if (!_momentumToast) return;
-    const id = setTimeout(() => clearMomentumToast(), 5000);
-    return () => clearTimeout(id);
-  }, [_momentumToast, clearMomentumToast]);
-
-  // When the user navigates to a different lesson via navigation.replace
-  // (e.g. "Sıradakini de yap" → next lesson same screen instance), React
-  // Native keeps the SAME screen component mounted — only `route.params`
-  // changes. Without resetting per-lesson state, page-3 of lesson N
-  // would show as page-1 of lesson N+1, or worse: `completing=true`
-  // would persist and PERMANENTLY disable the Complete button on the
-  // next lesson (the user's primary complaint: "tamamlandı basılmıyo").
-  //
-  // We deliberately reset ONLY per-lesson UI/quiz state — global app
-  // context (XP, streak, pathProgress) belongs in AppContext and is
-  // not touched here. The `mountedRef` is NOT reset; it's tied to
-  // the actual component lifecycle, not the lesson swap.
-  useEffect(() => {
-    answerLock.current = null;
-    setStep(STEP.TEACHING);
-    setTeachingPageIdx(0);
-    setQuizIndex(0);
-    setSelectedAnswer(null);
-    setRevealed(false);
-    setCorrectCount(0);
-    setReflection('');
-    setActionDone(false);
-    setCompleting(false);              // ← the dead-button cause
-    setShowCelebration(false);
-    setMilestoneVisible(false);
-    setMilestoneStreak(0);
-    setPathSceneVisible(false);
-    setPathSceneStage(0);
-    setSageModeVisible(false);
-    setOutOfHeartsVisible(false);
-    setMirrorQuote(null);
-    setRecording(false);
-    setRecordingUri(null);
-    // Reset celebration scale + xpY refs so the next lesson's
-    // celebration animation starts from its base instead of the prior
-    // lesson's end state.
-    try {
-      celebrationScale.setValue(0);
-      xpY.setValue(0);
-    } catch {}
-    // Reset the post-lesson run guard so next lesson can fire it once.
-    postLessonFlowRanRef.current = false;
-  }, [lessonId]);
 
   useEffect(() => {
     let target = 0.33;
@@ -438,9 +442,18 @@ export default function LessonScreen({ navigation, route }) {
     );
   }
 
+  // A dismissed purchase sheet or a queued tap must not bypass the
+  // same access guard when the free user's heart balance has not changed.
+  const blockIfOutOfHearts = () => {
+    if (alreadyCompleted || isPremium || isInGracePeriod || (hearts || 0) > 0) return false;
+    setOutOfHeartsVisible(true);
+    return true;
+  };
+
   // Teaching page advance — paginates through teachingPages first,
   // then promotes to QUIZ (or COMMIT if no quiz).
   const handleTeachingNext = () => {
+    if (blockIfOutOfHearts()) return;
     playSound('tap').catch(() => {});
     if (!isLastTeachingPage) {
       setTeachingPageIdx((i) => i + 1);
@@ -460,7 +473,7 @@ export default function LessonScreen({ navigation, route }) {
   };
 
   const handleQuizAnswer = async (idx) => {
-    if (revealed || answerLock.current) return;
+    if (revealed || answerLock.current || blockIfOutOfHearts()) return;
     const isCorrect = idx === currentQuestion.correct;
     const checkpoint = {
       quizIndex, selectedAnswer: idx, correct: currentQuestion.correct,
@@ -506,6 +519,7 @@ export default function LessonScreen({ navigation, route }) {
   };
 
   const handleQuizContinue = () => {
+    if (blockIfOutOfHearts()) return;
     answerLock.current = null;
     setSelectedAnswer(null);
     setRevealed(false);
@@ -514,7 +528,7 @@ export default function LessonScreen({ navigation, route }) {
   };
 
   const handleComplete = async () => {
-    if (completing) return;
+    if (completing || completionLock.current) return;
     // Re-tapping the green "✓ Tamamlandı" CTA on an already-finished
     // lesson used to silently return (dead button). Now: behave as
     // "go back / next" — the user pressed a button, they should see
@@ -527,7 +541,30 @@ export default function LessonScreen({ navigation, route }) {
       } catch {}
       return;
     }
+    if (blockIfOutOfHearts()) return;
+    const pending = {};
+    completionLock.current = pending;
     setCompleting(true);
+
+    try {
+      await completePathLesson({
+        pathId: canonicalPathId,
+        lessonId,
+        reflection: reflection.trim(),
+        reflectionAudioUri: recordingUri || null,
+        quizCorrect: correctCount,
+        quizTotal: quiz.length,
+        xp: 15 + correctCount * 5,
+      });
+    } catch {
+      if (mountedRef.current && completionLock.current === pending) {
+        completionLock.current = null;
+        setCompleting(false);
+        Alert.alert(t('common.error', 'Hata'), t('common.lessonSaveError', 'Ders kaydedilemedi. Lütfen tekrar dene.'));
+      }
+      return;
+    }
+    if (!mountedRef.current || completionLock.current !== pending) return;
 
     try {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
@@ -548,18 +585,6 @@ export default function LessonScreen({ navigation, route }) {
         // Mirror is a feature add — never block lesson completion on it.
       }
     }
-
-    completePathLesson({
-      pathId: canonicalPathId,
-      lessonId,
-      reflection: reflection.trim(),
-      reflectionAudioUri: recordingUri || null,
-      quizCorrect: correctCount,
-      // Total quiz length is forwarded so the reducer can detect a
-      // "perfect lesson" (all quiz correct) and grant the bonus XP.
-      quizTotal: quiz.length,
-      xp: 15 + correctCount * 5,
-    });
 
     // Funnel event — activation moment. Compared against `lesson_started`
     // this gives in-lesson dropout. Compared against `onboarding_completed`

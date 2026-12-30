@@ -59,7 +59,13 @@ function createLessonHarness({ isPremium = false, isInGracePeriod = false, hasQu
       if (!(i in slots)) slots[i] = { current: initial };
       return slots[i];
     },
-    useMemo(factory) { cursor++; return factory(); },
+    useMemo(factory, deps) {
+      const i = cursor++;
+      if (!(i in slots) || deps.some((dep, j) => !Object.is(dep, slots[i].deps[j]))) {
+        slots[i] = { deps, value: factory() };
+      }
+      return slots[i].value;
+    },
     useEffect(effect, deps) {
       const i = cursor++;
       if (!(i in slots) || deps.some((dep, j) => !Object.is(dep, slots[i][j]))) {
@@ -69,6 +75,12 @@ function createLessonHarness({ isPremium = false, isInGracePeriod = false, hasQu
     },
   };
   const theme = { LT: {}, LT_RADII: {}, LT_SHADOW: {}, LT_SPACING: {} };
+  const translate = (key, fallback) => key.endsWith('.teaching') ? 'A teaching paragraph.' : fallback;
+  const navigation = {
+    goBack: () => navigations.push(['back']),
+    replace: (...args) => navigations.push(args),
+    navigate: (...args) => navigations.push(args),
+  };
   const mocks = {
     react: hooks,
     'react/jsx-runtime': require('react/jsx-runtime'),
@@ -80,7 +92,7 @@ function createLessonHarness({ isPremium = false, isInGracePeriod = false, hasQu
       Easing: { out: value => value, cubic: noop },
     },
     'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView' },
-    'react-i18next': { useTranslation: () => ({ t: (key, fallback) => key.endsWith('.teaching') ? 'A teaching paragraph.' : fallback }) },
+    'react-i18next': { useTranslation: () => ({ t: translate }) },
     'expo-linear-gradient': { LinearGradient: 'LinearGradient' },
     '@react-native-vector-icons/material-icons/static': { MaterialIcons: 'Icon' },
     'expo-haptics': { notificationAsync: asyncNoop, NotificationFeedbackType: { Success: 'success', Warning: 'warning' } },
@@ -140,11 +152,7 @@ function createLessonHarness({ isPremium = false, isInGracePeriod = false, hasQu
       assert(attempts++ < 10, 'Screen did not settle');
       cursor = 0;
       dirty = false;
-      tree = LessonScreen({ route, navigation: {
-        goBack: () => navigations.push(['back']),
-        replace: (...args) => navigations.push(args),
-        navigate: (...args) => navigations.push(args),
-      } });
+      tree = LessonScreen({ route, navigation });
       if (hookCount !== undefined) assert.equal(cursor, hookCount, 'Hook count changed between render paths');
       hookCount = cursor;
       pendingEffects.splice(0).forEach(effect => effect());
@@ -175,6 +183,33 @@ function quiz(harness) {
 }
 
 async function main() {
+  // Native React memoizes lesson/path/translation/navigation identities across
+  // local state updates. The heart gate must not depend on incidental rerenders.
+  const gated = createLessonHarness();
+  gated.state.hearts = 0;
+  assert.equal(find(gated.render(), 'OutOfHeartsModal').props.visible, true,
+    'A cold-opened unfinished lesson must be gated at zero hearts');
+  gated.route.params.lessonId = 'focus-2';
+  assert.equal(find(gated.render(), 'OutOfHeartsModal').props.visible, true,
+    'Replacing an unfinished lesson must not clear the zero-heart gate');
+  // The user can return from a dismissed paywall without changing hearts.
+  find(gated.render(), 'OutOfHeartsModal').props.onPaywall();
+  cta(gated.render()).props.onPress();
+  assert.equal(find(gated.render(), 'OutOfHeartsModal').props.visible, true,
+    'Returning from the paywall must not unlock an unfinished zero-heart lesson');
+  assert(find(gated.render(), 'TeachingPhase'), 'Do not advance a gated lesson');
+  for (const flags of [{ isPremium: true }, { isInGracePeriod: true }]) {
+    const exempt = createLessonHarness(flags);
+    exempt.state.hearts = 0;
+    assert.equal(find(exempt.render(), 'OutOfHeartsModal').props.visible, false,
+      'Premium and grace users are not blocked');
+  }
+  const reviewing = createLessonHarness();
+  reviewing.state.hearts = 0;
+  reviewing.state.pathProgress = { focus: { completed: ['focus-1'] } };
+  assert.equal(find(reviewing.render(), 'OutOfHeartsModal').props.visible, false,
+    'Already-completed lessons remain reviewable at zero hearts');
+
   for (const flags of [{}, { isPremium: true }, { isInGracePeriod: true }]) {
     const h = createLessonHarness(flags);
     assert(find(h.render(), 'TeachingPhase'));

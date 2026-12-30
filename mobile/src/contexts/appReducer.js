@@ -1,6 +1,6 @@
 import { checkLevelUp } from '../config/constants';
 import { checkAchievements, checkSpecialAchievements } from '../config/achievements';
-import { calendarDaysSince } from '../utils/dateOnly';
+import { calendarDaysSince, toLocalDateString } from '../utils/dateOnly';
 import {
   initialState,
   HEART_REFILL_MINUTES,
@@ -345,7 +345,10 @@ export function appReducer(state, action) {
         quizTotal = 0,
         xp = 15,
       } = action.payload;
-      const today = getTodayDateString();
+      // Use one timestamp for the staged disk write and the reducer dispatch.
+      const nowMs = action.now ?? Date.now();
+      const now = new Date(nowMs);
+      const today = toLocalDateString(now);
       const current = state.pathProgress[pathId] || {
         completed: [],
         reflections: {},
@@ -357,13 +360,13 @@ export function appReducer(state, action) {
       let xpMultiplier = 1;
       let comebackApplied = false;
       if (state.lastCompletedDate) {
-        const daysSince = calendarDaysSince(state.lastCompletedDate);
+        const daysSince = calendarDaysSince(state.lastCompletedDate, now);
         if (daysSince !== null && daysSince >= 3) {
           xpMultiplier *= 2;
           comebackApplied = true;
         }
       }
-      const dow = new Date().getDay();
+      const dow = now.getDay();
       const isWeekend = dow === 0 || dow === 6;
       if (isWeekend && state.isPremium) xpMultiplier *= 3;
 
@@ -372,7 +375,6 @@ export function appReducer(state, action) {
       const perfectBonus = isPerfectLesson ? PERFECT_LESSON_BONUS_XP : 0;
 
       const SESSION_TIMEOUT_MS = 30 * 60 * 1000;
-      const nowMs = Date.now();
       const lastLessonSameDay = state.lastCompletedDate === today;
       const withinSessionWindow =
         state.lastLessonAtMs &&
@@ -405,7 +407,9 @@ export function appReducer(state, action) {
       let newLastDate = state.lastCompletedDate;
       let streakLostInfo = state._streakLostInfo || null;
       if (state.lastCompletedDate !== today) {
-        const yesterday = getYesterdayDateString();
+        const yesterdayDate = new Date(nowMs);
+        yesterdayDate.setDate(yesterdayDate.getDate() - 1);
+        const yesterday = toLocalDateString(yesterdayDate);
         if (state.lastCompletedDate === yesterday) {
           newStreak = state.currentStreak + 1;
         } else {
@@ -413,7 +417,7 @@ export function appReducer(state, action) {
             streakLostInfo = {
               lost: state.currentStreak,
               previousLongest: state.longestStreak || 0,
-              ts: Date.now(),
+              ts: nowMs,
             };
           }
           newStreak = 1;
@@ -433,7 +437,7 @@ export function appReducer(state, action) {
         isPremium: state.isPremium,
       });
       const newSpecials = checkSpecialAchievements({
-        now: new Date(),
+        now,
         unlocked: state.unlockedAchievements,
         lessonHistory: state.lessonHistory,
       });
@@ -442,7 +446,7 @@ export function appReducer(state, action) {
       const hitMilestone = MILESTONES.includes(newStreak)
         && state.currentStreak !== newStreak;
       const milestoneToast = hitMilestone
-        ? { streak: newStreak, comebackApplied, ts: Date.now() }
+        ? { streak: newStreak, comebackApplied, ts: nowMs }
         : state._milestoneToast;
 
       const quizCheckpoints = { ...state.quizCheckpoints };

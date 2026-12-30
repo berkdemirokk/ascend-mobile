@@ -22,7 +22,7 @@ async function writeSnapshot(state) {
 }
 
 export function useLocalPersistence({ state, dispatch, appReducer }) {
-  const savingAnswer = useRef(false);
+  const savingProgress = useRef(false);
   const deferredFlush = useRef(false);
   const saveTimerRef = useRef(null);
   const lastRewardRef = useRef(null);
@@ -81,44 +81,61 @@ export function useLocalPersistence({ state, dispatch, appReducer }) {
       clearTimeout(saveTimerRef.current);
       saveTimerRef.current = null;
     }
-    if (savingAnswer.current) {
+    if (savingProgress.current) {
       deferredFlush.current = true;
       return;
     }
     writeSnapshot(cur).catch((e) => console.error('[useLocalPersistence] Failed to save state:', e));
   }, []);
 
-  const saveQuizAnswer = useCallback(async (lessonId, checkpoint, loseHeart) => {
+  // Serialize durable progress updates against ordinary background flushes.
+  // The screen can acknowledge the action only after AsyncStorage succeeds.
+  const saveProgressAction = useCallback(async (action, isStillValid) => {
     const current = latestStateRef.current;
-    if (!current._loaded || !canPersistRef.current || savingAnswer.current) {
+    if (!current._loaded || !canPersistRef.current || savingProgress.current) {
       throw new Error('Local storage unavailable');
     }
-    const action = {
-      type: ACTION_TYPES.SAVE_QUIZ_ANSWER,
-      payload: { lessonId, checkpoint, loseHeart },
-      now: Date.now(),
-    };
-    // Keep background flushes from overwriting the answer with the pre-tap snapshot.
-    savingAnswer.current = true;
+    savingProgress.current = true;
     try {
       const next = appReducer(current, action);
+      if (next === current) return;
       await writeSnapshot(next);
-      if (current.stateOwnerUserId !== latestStateRef.current.stateOwnerUserId
-        || current.quizCheckpoints?.[lessonId] !== latestStateRef.current.quizCheckpoints?.[lessonId]) {
+      const latest = latestStateRef.current;
+      if (current.stateOwnerUserId !== latest.stateOwnerUserId
+        || !isStillValid(current, latest)) {
         deferredFlush.current = true;
         throw new Error('Progress reset during save');
       }
-      latestStateRef.current = current === latestStateRef.current
-        ? next : appReducer(latestStateRef.current, action);
+      latestStateRef.current = current === latest
+        ? next : appReducer(latest, action);
       dispatch(action);
     } finally {
-      savingAnswer.current = false;
+      savingProgress.current = false;
       if (deferredFlush.current) {
         deferredFlush.current = false;
         flushSaveNow();
       }
     }
   }, [dispatch, appReducer, flushSaveNow]);
+
+  const saveQuizAnswer = useCallback((lessonId, checkpoint, loseHeart) => (
+    saveProgressAction({
+      type: ACTION_TYPES.SAVE_QUIZ_ANSWER,
+      payload: { lessonId, checkpoint, loseHeart },
+      now: Date.now(),
+    }, (current, latest) => current.quizCheckpoints?.[lessonId] === latest.quizCheckpoints?.[lessonId])
+  ), [saveProgressAction]);
+
+  const saveLessonCompletion = useCallback((payload) => (
+    saveProgressAction({
+      type: ACTION_TYPES.COMPLETE_PATH_LESSON,
+      payload,
+      now: Date.now(),
+    }, (current, latest) => (
+      current.pathProgress === latest.pathProgress
+      && current.quizCheckpoints?.[payload.lessonId] === latest.quizCheckpoints?.[payload.lessonId]
+    ))
+  ), [saveProgressAction]);
 
   useEffect(() => {
     if (!state._loaded || !canPersistRef.current) return;
@@ -147,5 +164,5 @@ export function useLocalPersistence({ state, dispatch, appReducer }) {
     };
   }, [flushSaveNow]);
 
-  return { flushSaveNow, saveQuizAnswer };
+  return { flushSaveNow, saveQuizAnswer, saveLessonCompletion };
 }

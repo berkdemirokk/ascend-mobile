@@ -42,9 +42,9 @@ async function open(disk) {
   await settle();
   sync();
   assert(state._loaded);
-  h.state.completePathLesson = payload => {
+  h.state.completePathLesson = async payload => {
+    await h.state.saveLessonCompletion(payload);
     h.completions.push(payload);
-    dispatch({ type: ACTION_TYPES.COMPLETE_PATH_LESSON, payload });
   };
   return Object.assign(h, { sync });
 }
@@ -125,7 +125,7 @@ async function trial(answer, mode) {
   await next();
   assert.equal(h.completions.length, 1);
   assert.equal(h.completions[0].quizCorrect, correct ? 2 : 1);
-  h.state.completePathLesson(h.completions[0]);
+  await h.state.completePathLesson(h.completions[0]);
   h.sync();
   assert.equal(h.state.totalXP, correct ? 25 + PERFECT_LESSON_BONUS_XP : 20);
   assert.equal(h.state.hearts, correct ? 3 : 2);
@@ -143,12 +143,84 @@ async function trial(answer, mode) {
   close();
 }
 
+async function completionWriteFailure() {
+  const disk = new Map([[STORAGE_KEYS.USER_STATE, JSON.stringify({
+    installedAt: '2020-01-01T00:00:00Z', hearts: 3, totalXP: 0,
+  })]]);
+  const h = await open(disk);
+  const next = () => cta(h.render()).props.onPress();
+  await next();
+  for (let i = 0; i < 2; i++) {
+    await quiz(h).choices[question.correct].props.onPress();
+    h.sync();
+    await next();
+  }
+  find(h.render(), 'CommitPhase').props.setActionDone(true);
+  const prev = disk.get(STORAGE_KEYS.USER_STATE);
+  const write = asyncStorageMock.setItem;
+  asyncStorageMock.setItem = async () => { throw new Error('Disk full'); };
+  await next();
+  h.sync();
+  assert(!find(h.render(), 'ConfettiBurst'), 'A lesson must not celebrate when its local completion write fails');
+  assert.equal(h.completions.length, 0, 'Failed completion is not acknowledged');
+  assert.equal(h.state.totalXP, 0);
+  assert.equal(disk.get(STORAGE_KEYS.USER_STATE), prev);
+  assert(!cta(h.render()).props.disabled, 'The learner must be able to retry completion');
+  asyncStorageMock.setItem = write;
+  await next();
+  h.sync();
+  assert.equal(h.completions.length, 1);
+  assert(find(h.render(), 'ConfettiBurst'));
+  close();
+  const reopened = await open(disk);
+  assert.deepEqual(reopened.state.pathProgress.focus.completed, ['focus-1']);
+  assert(!reopened.state.quizCheckpoints?.['focus-1']);
+  close();
+}
+
+async function completionBeforeAck() {
+  const disk = new Map([[STORAGE_KEYS.USER_STATE, JSON.stringify({
+    installedAt: '2020-01-01T00:00:00Z', hearts: 3, totalXP: 0,
+  })]]);
+  const h = await open(disk);
+  const next = () => cta(h.render()).props.onPress();
+  await next();
+  for (let i = 0; i < 2; i++) {
+    await quiz(h).choices[question.correct].props.onPress();
+    h.sync();
+    await next();
+  }
+  find(h.render(), 'CommitPhase').props.setActionDone(true);
+  let writes = 0;
+  asyncStorageMock.setItem = (key, value) => {
+    writes++;
+    disk.set(key, value);
+    return new Promise(() => {});
+  };
+  const press = cta(h.render()).props.onPress;
+  void press();
+  void press();
+  await settle();
+  h.state.flushSaveNow();
+  assert.equal(writes, 1, 'Double tap and background flush must not write stale state during completion');
+  assert(!find(h.render(), 'ConfettiBurst'), 'Do not acknowledge until the write callback resolves');
+  assert.equal(h.completions.length, 0);
+  close();
+  const reopened = await open(disk);
+  assert.deepEqual(reopened.state.pathProgress.focus.completed, ['focus-1']);
+  assert(!reopened.state.quizCheckpoints?.['focus-1']);
+  assert.equal(reopened.state.totalXP, 25 + PERFECT_LESSON_BONUS_XP);
+  close();
+}
+
 async function main() {
+  await completionWriteFailure();
+  await completionBeforeAck();
   for (const answer of [1, 0]) {
     for (const mode of ['before-ack', 'double', 'background', 'retry', 'second']) {
       await trial(answer, mode);
     }
   }
-  console.log('Offline lesson resume passed 10/10 (5 correct, 5 wrong) using in-memory AsyncStorage.');
+  console.log('Offline lesson resume passed 10/10 (5 correct, 5 wrong) plus completion failure/retry and restart before acknowledgement using in-memory AsyncStorage.');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

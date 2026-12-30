@@ -60,7 +60,7 @@ export function AppProvider({ children }) {
 
   // Modularized Domain Hooks
   useHeartsSync({ state, dispatch });
-  const { saveQuizAnswer } = useLocalPersistence({ state, dispatch, appReducer });
+  const { saveQuizAnswer, saveLessonCompletion } = useLocalPersistence({ state, dispatch, appReducer });
   useCloudSync({
     state,
     dispatch,
@@ -223,7 +223,7 @@ export function AppProvider({ children }) {
   }, []);
 
   const completePathLesson = useCallback(
-    ({
+    async ({
       pathId,
       lessonId,
       reflection,
@@ -232,17 +232,14 @@ export function AppProvider({ children }) {
       quizTotal = 0,
       xp = 15,
     }) => {
-      dispatch({
-        type: ACTION_TYPES.COMPLETE_PATH_LESSON,
-        payload: {
-          pathId,
-          lessonId,
-          reflection,
-          reflectionAudioUri,
-          quizCorrect,
-          quizTotal,
-          xp,
-        },
+      await saveLessonCompletion({
+        pathId,
+        lessonId,
+        reflection,
+        reflectionAudioUri,
+        quizCorrect,
+        quizTotal,
+        xp,
       });
 
       if (user?.id) {
@@ -267,7 +264,7 @@ export function AppProvider({ children }) {
         }
       }
     },
-    [user?.id],
+    [user?.id, saveLessonCompletion],
   );
 
   const loseHeart = useCallback(() => {
