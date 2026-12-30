@@ -1,9 +1,8 @@
-import { View, Text, ScrollView, TextInput, StyleSheet, Image } from 'react-native';
+import { View, Text, ScrollView, TextInput, StyleSheet } from 'react-native';
 import { AccessibleTouchableOpacity as TouchableOpacity } from '../AccessibleControls';
 import { MaterialIcons } from '@react-native-vector-icons/material-icons/static';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useTranslation } from 'react-i18next';
-import { LT, LT_RADII, LT_SHADOW, LT_SPACING } from '../../config/lightTheme';
+import { LT, LT_RADII, LT_SPACING, DISCIPLINE } from '../../config/lightTheme';
 
 const REFLECTION_MAX = 250;
 
@@ -34,19 +33,7 @@ export function CommitPhase({
         </Text>
       </View>
 
-      <View style={styles.commitMascotWrap}>
-        <LinearGradient
-          colors={[LT.surfaceContainerLowest, LT.surfaceContainerLowest]}
-          style={styles.commitMascotCircle}
-        >
-          <Image
-            source={require('../../../assets/icon.png')}
-            style={styles.commitMascotImg}
-            resizeMode="contain"
-          />
-        </LinearGradient>
-      </View>
-
+      <Text accessibilityRole="header" style={styles.practiceTitle}>{t('lesson.practiceTitle', 'Öğrendiğini uygula')}</Text>
       <TouchableOpacity
         style={[
           styles.actionCard,
@@ -157,7 +144,7 @@ const styles = StyleSheet.create({
   },
   stepChipTertiary: {
     alignSelf: 'flex-start',
-    backgroundColor: 'rgba(55, 65, 225, 0.1)',
+    backgroundColor: DISCIPLINE.ink,
     paddingHorizontal: 12,
     paddingVertical: 5,
     borderRadius: LT_RADII.pill,
@@ -167,26 +154,9 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '900',
     letterSpacing: 1.5,
-    color: LT.tertiary,
+    color: DISCIPLINE.onInk,
   },
-  commitMascotWrap: {
-    alignItems: 'center',
-    marginVertical: 8,
-  },
-  commitMascotCircle: {
-    width: 76,
-    height: 76,
-    borderRadius: LT_RADII.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: LT.outlineVariant,
-    ...LT_SHADOW.ambient,
-  },
-  commitMascotImg: {
-    width: 48,
-    height: 48,
-  },
+  practiceTitle: { fontSize: 30, lineHeight: 38, fontWeight: '800', color: DISCIPLINE.ink, marginBottom: 16 },
   actionCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -195,13 +165,12 @@ const styles = StyleSheet.create({
     padding: 18,
     marginBottom: 20,
     borderWidth: 1.5,
-    borderColor: LT.outlineVariant,
+    borderColor: DISCIPLINE.line,
     gap: 14,
-    ...LT_SHADOW.ambient,
   },
   actionCardActive: {
-    borderColor: LT.primary,
-    backgroundColor: LT.surfaceContainerLowest,
+    borderColor: LT.success,
+    backgroundColor: '#E9F3EC',
   },
   checkbox: {
     width: 26,
@@ -217,10 +186,10 @@ const styles = StyleSheet.create({
     borderColor: LT.primary,
   },
   actionText: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: LT.onSurface,
-    lineHeight: 22,
+    fontSize: 18,
+    fontWeight: '600',
+    color: DISCIPLINE.ink,
+    lineHeight: 27,
   },
   actionHint: {
     fontSize: 10,
@@ -273,6 +242,7 @@ const styles = StyleSheet.create({
   },
   voiceRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 10,
     marginTop: 12,
@@ -282,6 +252,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     backgroundColor: LT.surfaceContainerHigh,
+    minHeight: 44,
     paddingVertical: 8,
     paddingHorizontal: 14,
     borderRadius: LT_RADII.pill,
@@ -303,6 +274,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     backgroundColor: LT.surfaceContainerHigh,
+    minHeight: 44,
     paddingVertical: 8,
     paddingHorizontal: 14,
     borderRadius: LT_RADII.pill,

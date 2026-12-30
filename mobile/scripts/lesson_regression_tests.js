@@ -26,6 +26,7 @@ function createLessonHarness({ isPremium = false, isInGracePeriod = false, hasQu
   const navigations = [];
   const paywallChecks = [];
   let hookCancellations = 0;
+  let speechStops = 0;
   let cursor = 0;
   let dirty = false;
   let heartLosses = 0;
@@ -74,7 +75,7 @@ function createLessonHarness({ isPremium = false, isInGracePeriod = false, hasQu
       }
     },
   };
-  const theme = { LT: {}, LT_RADII: {}, LT_SHADOW: {}, LT_SPACING: {} };
+  const theme = { LT: {}, LT_RADII: {}, LT_SHADOW: {}, LT_SPACING: {}, DISCIPLINE: {} };
   const translate = (key, fallback) => key.endsWith('.teaching') ? 'A teaching paragraph.' : fallback;
   const navigation = {
     goBack: () => navigations.push(['back']),
@@ -86,7 +87,7 @@ function createLessonHarness({ isPremium = false, isInGracePeriod = false, hasQu
     'react/jsx-runtime': require('react/jsx-runtime'),
     'react-native': {
       AccessibilityInfo: { announceForAccessibility: text => announcements.push(text) },
-      View: 'View', Text: 'Text', ScrollView: 'ScrollView', StatusBar: 'StatusBar', KeyboardAvoidingView: 'KeyboardAvoidingView', Platform: { OS: 'ios' },
+      View: 'View', Text: 'Text', TextInput: 'TextInput', ScrollView: 'ScrollView', StatusBar: 'StatusBar', KeyboardAvoidingView: 'KeyboardAvoidingView', Platform: { OS: 'ios' },
       StyleSheet: { create: value => value }, Alert: { alert: noop },
       Animated: { Value: AnimatedValue, View: 'AnimatedView', timing: animation, spring: animation, sequence: animation },
       Easing: { out: value => value, cubic: noop },
@@ -107,7 +108,7 @@ function createLessonHarness({ isPremium = false, isInGracePeriod = false, hasQu
     },
     '../services/ads': { showInterstitial: asyncNoop, shouldShowAd: () => false },
     '../services/sounds': { playSound: asyncNoop },
-    '../services/tts': { speak: asyncNoop, stop: asyncNoop },
+    '../services/tts': { speak: async () => true, stop: async () => { speechStops++; } },
     '../services/voiceRecording': { startRecording: asyncNoop, stopRecording: asyncNoop, cancelRecording: asyncNoop, playRecording: asyncNoop },
     '../i18n': { getCurrentLanguage: () => 'en' },
     '../services/review': { requestReviewIfAppropriate: asyncNoop },
@@ -144,6 +145,8 @@ function createLessonHarness({ isPremium = false, isInGracePeriod = false, hasQu
   }
   const { QuizPhase } = load('src/components/lesson/QuizPhase.js');
   mocks['../components/lesson/QuizPhase'] = { QuizPhase };
+  const { TeachingPhase } = load('src/components/lesson/TeachingPhase.js');
+  const { CommitPhase } = load('src/components/lesson/CommitPhase.js');
   const LessonScreen = load('src/screens/LessonScreen.js').default;
   function render() {
     let tree;
@@ -160,7 +163,8 @@ function createLessonHarness({ isPremium = false, isInGracePeriod = false, hasQu
     return tree;
   }
   return {
-    render, route, state, announcements, completions, timers, navigations, paywallChecks, QuizPhase,
+    render, route, state, announcements, completions, timers, navigations, paywallChecks, QuizPhase, TeachingPhase, CommitPhase,
+    speechStops: () => speechStops,
     heartLosses: () => heartLosses,
     hookCancellations: () => hookCancellations,
   };
@@ -244,13 +248,25 @@ async function main() {
   // and style contracts (not physical geometry).
   const lessonLayout = createLessonHarness();
   const lessonTree = lessonLayout.render();
+  const reading = lessonLayout.TeachingPhase({ title: 'A focused day', teachingPages: ['One', 'Two'], teachingPageIdx: 1 });
+  assert(elements(reading).some(n => n.props.accessibilityRole === 'header' && n.props.children === 'A focused day'));
+  const audio = elements(reading).find(n => n.props.accessibilityLabel === 'Dersin tamamını dinle');
+  assert(audio && audio.props.style.minHeight >= 44);
+  const practice = lessonLayout.CommitPhase({ action: 'Put phone away', reflectionPrompt: 'What did you notice?' });
+  assert(elements(practice).some(n => n.props.accessibilityRole === 'header'));
+  assert(elements(practice).some(n => n.props.accessibilityRole === 'checkbox'));
+  assert(find(practice, 'TextInput'));
   const progress = elements(lessonTree).find(n => n.props.accessibilityRole === 'progressbar');
   assert(progress, 'Expose the lesson phase progress to assistive technology');
   assert.deepEqual(progress.props.accessibilityValue, { min: 0, max: 3, now: 1 });
   assert.equal(find(lessonTree, 'KeyboardAvoidingView')?.props.behavior, 'padding', 'iOS keyboard must not cover the reflection controls');
   const bottom = elements(lessonTree).find(n => n.props.testID === 'lesson-bottom-actions');
   assert(bottom && bottom.props.style.position !== 'absolute', 'Footer is in normal layout flow');
-  cta(lessonTree).props.onPress();
+  await find(lessonTree, 'TeachingPhase').props.handleToggleSpeak();
+  assert(find(lessonLayout.render(), 'TeachingPhase').props.isSpeaking);
+  const stopsBefore = lessonLayout.speechStops();
+  cta(lessonLayout.render()).props.onPress();
+  assert.equal(lessonLayout.speechStops(), stopsBefore + 1, 'Narration must stop before moving beyond teaching');
   const quizProgress = elements(lessonLayout.render()).find(n => n.props.accessibilityRole === 'progressbar');
   assert.equal(quizProgress.props.accessibilityValue.now, 2);
 

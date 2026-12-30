@@ -13,6 +13,7 @@ import {
   
   StatusBar,
   Alert,
+  AccessibilityInfo,
 } from 'react-native';
 import {
   AccessibleTouchableOpacity as TouchableOpacity,
@@ -57,7 +58,7 @@ import { maybeTriggerPostLessonPaywall } from '../services/paywallTrigger';
 import { mirrorReflection } from '../services/reflectionMirror';
 import { track } from '../services/analytics';
 import { useAuth } from '../contexts/AuthContext';
-import { LT } from '../config/lightTheme';
+import { LT, DISCIPLINE } from '../config/lightTheme';
 
 const STEP = {
   TEACHING: 'teaching',
@@ -142,6 +143,7 @@ export default function LessonScreen({ navigation, route }) {
   // "a sage responds to your words". Empathy/voice-of-the-app hook.
   const [mirrorQuote, setMirrorQuote] = useState(null);
   const [isSpeaking, setIsSpeaking] = useState(false);
+  const [reduceMotion, setReduceMotion] = useState(true);
   const [recording, setRecording] = useState(false);
   const [recordingUri, setRecordingUri] = useState(null);
   const playbackRef = useRef(null);
@@ -279,6 +281,8 @@ export default function LessonScreen({ navigation, route }) {
   useEffect(() => {
     answerLock.current = null;
     completionLock.current = null;
+    ttsStop().catch(() => {});
+    setIsSpeaking(false);
     setStep(STEP.TEACHING);
     setTeachingPageIdx(0);
     setQuizIndex(0);
@@ -358,16 +362,25 @@ export default function LessonScreen({ navigation, route }) {
   ]);
 
   useEffect(() => {
+    let active = true;
+    AccessibilityInfo.isReduceMotionEnabled?.().then(value => { if (active) setReduceMotion(value); }).catch(() => {});
+    const subscription = AccessibilityInfo.addEventListener?.('reduceMotionChanged', setReduceMotion);
+    return () => { active = false; subscription?.remove(); };
+  }, []);
+  useEffect(() => {
     let target = quiz.length > 0 ? 1 / 3 : 1 / 2;
     if (step === STEP.QUIZ) target = 0.66;
     else if (step === STEP.COMMIT) target = 1.0;
-    Animated.timing(stepProgress, {
+    if (reduceMotion) { stepProgress.setValue(target); return; }
+    const animation = Animated.timing(stepProgress, {
       toValue: target,
       duration: 350,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: false,
-    }).start();
-  }, [step, stepProgress, quiz.length]);
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [step, stepProgress, quiz.length, reduceMotion]);
 
   // NOTE: All hooks below MUST run unconditionally on every render —
   // React's Rules of Hooks. The early `if (!path || !lesson) return`
@@ -463,6 +476,9 @@ export default function LessonScreen({ navigation, route }) {
       setTeachingPageIdx((i) => i + 1);
       return;
     }
+    // Full-lesson narration may continue across reading pages, never into quiz/practice.
+    ttsStop().catch(() => {});
+    setIsSpeaking(false);
     if (hasQuiz) setStep(STEP.QUIZ);
     else setStep(STEP.COMMIT);
   };
@@ -1002,11 +1018,6 @@ export default function LessonScreen({ navigation, route }) {
     <SafeAreaView style={styles.safeArea}>
       <StatusBar barStyle="dark-content" />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.container}>
-        <View style={[styles.glow, { top: -80, right: -60 }]} pointerEvents="none" />
-        <View
-          style={[styles.glow, styles.glowPurple, { bottom: -80, left: -60 }]}
-          pointerEvents="none"
-        />
 
         {renderTopBar()}
 
@@ -1284,21 +1295,11 @@ export default function LessonScreen({ navigation, route }) {
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: LT.background },
-  container: { flex: 1, backgroundColor: LT.background },
+  safeArea: { flex: 1, backgroundColor: DISCIPLINE.paper },
+  container: { flex: 1, backgroundColor: DISCIPLINE.paper },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   errorText: { color: LT.onSurface, fontSize: 16 },
   backText: { color: LT.primaryContainer, fontSize: 16 },
-
-  glow: {
-    position: 'absolute',
-    width: 300,
-    height: 300,
-    borderRadius: 150,
-    backgroundColor: 'rgba(227, 18, 18, 0.05)',
-    opacity: 0.6,
-  },
-  glowPurple: { backgroundColor: 'rgba(55, 65, 225, 0.04)' },
 
   topBar: {
     flexDirection: 'row',
@@ -1308,14 +1309,15 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
     gap: 14,
     borderBottomWidth: 1,
-    borderBottomColor: LT.outlineVariant,
+    borderBottomColor: DISCIPLINE.line,
+    backgroundColor: LT.surfaceContainerLowest,
   },
   closeBtn: {
     width: 44, height: 44, borderRadius: 12,
     alignItems: 'center', justifyContent: 'center',
   },
   progressColumn: { flex: 1, minWidth: 0, gap: 5 },
-  progressLabel: { color: LT.onSurfaceVariant, fontSize: 12, fontWeight: '700' },
+  progressLabel: { color: DISCIPLINE.ink, fontSize: 14, fontWeight: '700' },
   progressTrack: {
     height: 8,
     backgroundColor: LT.surfaceContainerHigh,

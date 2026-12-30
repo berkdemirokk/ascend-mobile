@@ -38,7 +38,7 @@ import LightTopAppBar from '../components/LightTopAppBar';
 import PathCertificateCard from '../components/PathCertificateCard';
 import { captureAndShare } from '../services/streakShare';
 import { useAuth } from '../contexts/AuthContext';
-import { LT, LT_SPACING, LT_RADIUS } from '../config/lightTheme';
+import { LT, LT_SPACING, LT_RADIUS, DISCIPLINE } from '../config/lightTheme';
 
 export default function PathScreen({ navigation }) {
   const { t, i18n } = useTranslation();
@@ -166,6 +166,13 @@ export default function PathScreen({ navigation }) {
             </Text>
             <View style={styles.progressMetaDot} />
             <Text style={styles.progressMetaText}>{progress.percent}%</Text>
+          </View>
+
+          <View testID="path-progress-meter" accessibilityRole="progressbar"
+            accessibilityLabel={t('path.lessonProgress', 'İlerleme')}
+            accessibilityValue={{ min: 0, max: progress.total, now: progress.completed }}
+            style={styles.routeTrack}>
+            <View style={[styles.routeFill, { width: `${Math.min(100, progress.percent)}%` }]} />
           </View>
 
           {progress.percent === 100 ? (
@@ -395,24 +402,8 @@ function LessonCard({ lesson, state, compact, onPress }) {
           (isLocked || isPremium) && styles.cardLocked,
         ]}
       >
-        {/* Background big number (decorative) */}
-        <Text
-          style={[
-            styles.cardBgNumber,
-            isActive && styles.cardBgNumberActive,
-            (isLocked || isPremium) && styles.cardBgNumberLocked,
-          ]}
-          accessible={false}
-          accessibilityElementsHidden
-          importantForAccessibility="no"
-          allowFontScaling={false}
-          pointerEvents="none"
-          numberOfLines={1}
-        >
-          {orderText}
-        </Text>
-
         <View style={[styles.cardRow, compact && styles.cardRowCompact]}>
+          <Text style={[styles.lessonIndex, isActive && styles.lessonIndexActive]} accessible={false} accessibilityElementsHidden importantForAccessibility="no">{orderText}</Text>
           <View style={[styles.cardTextWrap, compact && styles.cardTextWrapCompact]}>
             <Text style={[styles.cardActiveLabel, !isActive && styles.cardStatusMuted]}>{statusLabel}</Text>
             <Text
@@ -451,7 +442,7 @@ function LessonCard({ lesson, state, compact, onPress }) {
                 <MaterialIcons
                   name="check"
                   size={20}
-                  color={LT.primaryContainer}
+                  color={LT.success}
                 />
               </View>
             )}
@@ -466,28 +457,6 @@ function LessonCard({ lesson, state, compact, onPress }) {
             )}
           </View>
         </View>
-
-        {/* Active card: progress bar showing user's position in this path */}
-        {isActive && (
-          <View style={styles.progressBarWrap}>
-            <View style={styles.progressBarLabels}>
-              <Text style={styles.progressBarLabel}>
-                {t('path.lessonProgress', 'İLERLEME')}
-              </Text>
-              <Text style={styles.progressBarValue}>
-                {Math.round(((lesson.order - 1) / 50) * 100)}%
-              </Text>
-            </View>
-            <View style={styles.progressBarTrack}>
-              <View
-                style={[
-                  styles.progressBarFill,
-                  { width: `${((lesson.order - 1) / 50) * 100}%` },
-                ]}
-              />
-            </View>
-          </View>
-        )}
 
         {/* Premium hint pill */}
         {isPremium && (
@@ -512,7 +481,7 @@ function LessonCard({ lesson, state, compact, onPress }) {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: LT.background,
+    backgroundColor: DISCIPLINE.paper,
   },
 
   scrollContent: {
@@ -553,6 +522,8 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     color: LT.outline,
   },
+  routeTrack: { height: 6, borderRadius: 6, backgroundColor: DISCIPLINE.line, overflow: 'hidden', marginTop: 12 },
+  routeFill: { height: '100%', backgroundColor: DISCIPLINE.ink, borderRadius: 6 },
   progressMetaDot: {
     width: 4,
     height: 4,
@@ -561,9 +532,9 @@ const styles = StyleSheet.create({
   },
 
   searchBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: LT.surfaceContainer,
@@ -622,8 +593,8 @@ const styles = StyleSheet.create({
     borderColor: LT.outlineVariant,
   },
   pathPillActive: {
-    backgroundColor: LT.primaryContainer,
-    borderColor: LT.primaryContainer,
+    backgroundColor: DISCIPLINE.ink,
+    borderColor: DISCIPLINE.ink,
   },
   pathPillText: {
     fontSize: 12,
@@ -647,7 +618,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   pathPillBadgeActive: {
-    color: LT.primaryContainer,
+    color: DISCIPLINE.ink,
     backgroundColor: '#FFFFFF',
   },
 
@@ -655,7 +626,7 @@ const styles = StyleSheet.create({
   cardsContainer: {
     paddingHorizontal: LT_SPACING.containerMargin,
     paddingTop: 8,
-    gap: 12,
+    gap: 0,
   },
 
   nextLessonPanel: {
@@ -663,71 +634,28 @@ const styles = StyleSheet.create({
     marginTop: 14,
     marginBottom: 12,
     padding: 16,
-    backgroundColor: LT.surfaceContainerLowest,
-    borderRadius: LT_RADIUS.xl,
-    borderColor: LT.primaryContainer,
-    borderWidth: 1.5,
+    backgroundColor: DISCIPLINE.ink,
+    borderRadius: DISCIPLINE.radius,
+    borderColor: DISCIPLINE.ink,
+    borderWidth: 1,
     gap: 10,
   },
-  nextLessonEyebrow: { fontSize: 12, fontWeight: '800', color: LT.primary, letterSpacing: 0.6 },
-  nextLessonTitle: { fontSize: 19, fontWeight: '800', color: LT.onSurface },
+  nextLessonEyebrow: { fontSize: 12, fontWeight: '800', color: DISCIPLINE.progress, letterSpacing: 0.6 },
+  nextLessonTitle: { fontSize: 25, fontWeight: '800', color: DISCIPLINE.onInk },
   nextLessonButton: {
-    minHeight: 48, padding: 12, gap: 8, borderRadius: LT_RADIUS.lg,
+    minHeight: 52, padding: 12, gap: 8, borderRadius: LT_RADIUS.lg,
     backgroundColor: LT.primary, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
   },
   nextLessonButtonText: { color: LT.onPrimary, fontSize: 16, fontWeight: '700', textAlign: 'center', flexShrink: 1 },
   allLessonsLabel: { marginHorizontal: LT_SPACING.containerMargin, marginTop: 12, fontSize: 13, fontWeight: '800', color: LT.onSurfaceVariant },
 
-  // Card base
-  card: {
-    position: 'relative',
-    backgroundColor: LT.surfaceContainerLowest,
-    borderRadius: LT_RADIUS.xl,
-    borderWidth: 1,
-    borderColor: LT.outlineVariant,
-    paddingHorizontal: 18,
-    paddingVertical: 18,
-    overflow: 'hidden',
-    minHeight: 130,
-  },
-  cardActive: {
-    borderWidth: 2,
-    borderColor: LT.primaryContainer,
-    shadowColor: LT.primaryContainer,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.18,
-    shadowRadius: 18,
-    elevation: 6,
-  },
-  cardCompleted: {
-    backgroundColor: LT.surfaceContainerLowest,
-    opacity: 0.92,
-  },
-  cardLocked: {
-    backgroundColor: LT.surfaceContainerLow,
-    borderColor: 'rgba(232, 188, 182, 0.5)',
-  },
-
-  cardBgNumber: {
-    position: 'absolute',
-    right: -8,
-    bottom: -36,
-    fontSize: 140,
-    fontWeight: '900',
-    lineHeight: 140,
-    color: LT.onSurface,
-    opacity: 0.045,
-    letterSpacing: 0,
-  },
-  cardBgNumberActive: {
-    color: LT.primaryContainer,
-    opacity: 0.07,
-  },
-  cardBgNumberLocked: {
-    color: LT.outline,
-    opacity: 0.05,
-  },
-
+  // Quiet chronological rows; reserve the red accent for the active lesson.
+  card: { backgroundColor: LT.surfaceContainerLowest, borderBottomWidth: 1, borderBottomColor: DISCIPLINE.line, paddingHorizontal: 14, paddingVertical: 16 },
+  cardActive: { borderLeftWidth: 3, borderLeftColor: DISCIPLINE.action, backgroundColor: '#FFFDF7' },
+  cardCompleted: { backgroundColor: LT.surfaceContainerLowest },
+  cardLocked: { backgroundColor: LT.surfaceContainerLowest },
+  lessonIndex: { color: DISCIPLINE.muted, fontSize: 16, fontWeight: '700', minWidth: 30, fontVariant: ['tabular-nums'] },
+  lessonIndexActive: { color: DISCIPLINE.action },
   cardRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -751,9 +679,9 @@ const styles = StyleSheet.create({
   },
   cardStatusMuted: { color: LT.onSurfaceVariant, letterSpacing: 0 },
   cardTitle: {
-    fontSize: 22,
+    fontSize: 18,
     fontWeight: '700',
-    lineHeight: 28,
+    lineHeight: 25,
     letterSpacing: 0,
     color: LT.onSurface,
     marginBottom: 6,
@@ -792,9 +720,9 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: 'rgba(227, 18, 18, 0.08)',
+    backgroundColor: '#E9F3EC',
     borderWidth: 1,
-    borderColor: 'rgba(227, 18, 18, 0.18)',
+    borderColor: '#C8DDCE',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -807,42 +735,6 @@ const styles = StyleSheet.create({
     borderColor: LT.outlineVariant,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-
-  // Active card progress bar
-  progressBarWrap: {
-    marginTop: 18,
-    zIndex: 1,
-  },
-  progressBarLabels: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-end',
-    marginBottom: 6,
-  },
-  progressBarLabel: {
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 1.5,
-    color: LT.onSurfaceVariant,
-  },
-  progressBarValue: {
-    fontSize: 11,
-    fontWeight: '900',
-    letterSpacing: 0.5,
-    color: LT.primaryContainer,
-  },
-  progressBarTrack: {
-    width: '100%',
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: LT.surfaceContainerHigh,
-    overflow: 'hidden',
-  },
-  progressBarFill: {
-    height: '100%',
-    backgroundColor: LT.primaryContainer,
-    borderRadius: 4,
   },
 
   // Premium hint pill at bottom of locked card

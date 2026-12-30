@@ -2,7 +2,7 @@ import { View, Text, ScrollView, StyleSheet } from 'react-native';
 import { AccessibleTouchableOpacity as TouchableOpacity } from '../AccessibleControls';
 import { MaterialIcons } from '@react-native-vector-icons/material-icons/static';
 import { useTranslation } from 'react-i18next';
-import { LT, LT_RADII, LT_SHADOW, LT_SPACING } from '../../config/lightTheme';
+import { LT, LT_RADII, LT_SPACING, DISCIPLINE } from '../../config/lightTheme';
 
 export function TeachingPhase({
   teachingPages = [],
@@ -17,16 +17,16 @@ export function TeachingPhase({
   const { t } = useTranslation();
 
   const pageLabels = [
-    `📖 ${t('lesson.teachingPage0', 'SAHNE')}`,
-    `🔬 ${t('lesson.teachingPage1', 'BİLİM')}`,
-    `⚙️ ${t('lesson.teachingPage2', 'MEKANİZMA')}`,
-    `🎯 ${t('lesson.teachingPage3', 'PRATİK')}`,
+    t('lesson.teachingPage0', 'SAHNE'),
+    t('lesson.teachingPage1', 'BİLİM'),
+    t('lesson.teachingPage2', 'MEKANİZMA'),
+    t('lesson.teachingPage3', 'PRATİK'),
   ];
   const totalPages = Math.max(teachingPages.length, 1);
   const pageLabel =
     teachingPages.length >= 3
-      ? pageLabels[teachingPageIdx] || `📖 ${t('lesson.teaching', 'ÖĞRETİM')}`
-      : `📖 ${t('lesson.teaching', 'ÖĞRETİM')}`;
+      ? pageLabels[teachingPageIdx] || t('lesson.teaching', 'ÖĞRETİM')
+      : t('lesson.teaching', 'ÖĞRETİM');
   const currentParagraph =
     teachingPages[teachingPageIdx] || teaching || '';
   const isLastTeachingPage = teachingPageIdx >= totalPages - 1;
@@ -44,7 +44,7 @@ export function TeachingPhase({
       </View>
 
       {/* Title only on the first page */}
-      {teachingPageIdx === 0 ? <Text style={styles.title}>{title}</Text> : null}
+      <Text accessibilityRole="header" style={styles.title}>{title}</Text>
 
       {/* Progress bar across pages */}
       {totalPages > 1 ? (
@@ -60,22 +60,8 @@ export function TeachingPhase({
         </View>
       ) : null}
 
-      {/* Hero Mascot on page 0 */}
-      {teachingPageIdx === 0 ? (
-        <View style={styles.heroBox}>
-          <View style={styles.heroMascot}>
-            <MaterialIcons
-              name="self-improvement"
-              size={68}
-              color={LT.primaryContainer}
-            />
-          </View>
-        </View>
-      ) : null}
-
       {/* Paragraph card */}
       <View style={styles.teachingCard}>
-        <View style={styles.cornerAccent} />
         <TouchableOpacity
           onPress={handleToggleSpeak}
           activeOpacity={0.85}
@@ -83,7 +69,7 @@ export function TeachingPhase({
           accessibilityLabel={
             isSpeaking
               ? t('lesson.stopAudio', 'Sesi durdur')
-              : t('lesson.playAudio', 'Sesli oku')
+              : t('lesson.listenWholeLesson', 'Dersin tamamını dinle')
           }
         >
           <MaterialIcons
@@ -94,7 +80,7 @@ export function TeachingPhase({
           <Text style={styles.speakBtnText}>
             {isSpeaking
               ? t('lesson.stopAudio', 'Durdur')
-              : t('lesson.playAudio', 'Sesli dinle')}
+              : t('lesson.listenWholeLesson', 'Dersin tamamını dinle')}
           </Text>
         </TouchableOpacity>
         <Text style={styles.teachingText}>{currentParagraph}</Text>
@@ -142,6 +128,8 @@ const styles = StyleSheet.create({
   teachingPageHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 8,
     alignItems: 'center',
     marginBottom: 8,
   },
@@ -157,10 +145,10 @@ const styles = StyleSheet.create({
     color: LT.onSurfaceVariant,
   },
   title: {
-    fontSize: 24,
-    fontWeight: '900',
-    color: LT.onSurface,
-    lineHeight: 30,
+    fontSize: 30,
+    fontWeight: '800',
+    color: DISCIPLINE.ink,
+    lineHeight: 38,
     marginBottom: 14,
   },
   teachingProgressTrack: {
@@ -174,60 +162,38 @@ const styles = StyleSheet.create({
     height: '100%',
     backgroundColor: LT.primary,
   },
-  heroBox: {
-    alignItems: 'center',
-    marginVertical: 12,
-  },
-  heroMascot: {
-    width: 90,
-    height: 90,
-    borderRadius: LT_RADII.pill,
-    backgroundColor: LT.surfaceContainerHigh,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   teachingCard: {
     backgroundColor: LT.surfaceContainerLowest,
-    borderRadius: LT_RADII.xl,
+    borderRadius: DISCIPLINE.radius,
     padding: 20,
     marginBottom: 16,
     borderWidth: 1,
-    borderColor: LT.outlineVariant,
-    ...LT_SHADOW.ambient,
+    borderColor: DISCIPLINE.line,
     position: 'relative',
-  },
-  cornerAccent: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    width: 32,
-    height: 32,
-    borderTopLeftRadius: LT_RADII.xl,
-    borderTopWidth: 3,
-    borderLeftWidth: 3,
-    borderColor: LT.primaryContainer,
   },
   speakBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: LT.primary,
-    paddingVertical: 6,
+    backgroundColor: DISCIPLINE.ink,
+    minHeight: 44,
+    paddingVertical: 10,
     paddingHorizontal: 12,
     borderRadius: LT_RADII.pill,
     alignSelf: 'flex-start',
     marginBottom: 14,
   },
   speakBtnText: {
-    fontSize: 12,
+    flexShrink: 1,
+    fontSize: 13,
     fontWeight: '800',
     color: LT.onPrimary,
   },
   teachingText: {
-    fontSize: 16,
-    fontWeight: '500',
-    color: LT.onSurface,
-    lineHeight: 24,
+    fontSize: 18,
+    fontWeight: '400',
+    color: DISCIPLINE.ink,
+    lineHeight: 29,
   },
   proTipBox: {
     flexDirection: 'row',
@@ -258,6 +224,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
+    minHeight: 44,
     paddingVertical: 10,
   },
   teachingBackText: {

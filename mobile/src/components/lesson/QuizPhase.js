@@ -3,7 +3,7 @@ import { AccessibilityInfo, View, Text, ScrollView, StyleSheet } from 'react-nat
 import { AccessibleTouchableOpacity as TouchableOpacity } from '../AccessibleControls';
 import { MaterialIcons } from '@react-native-vector-icons/material-icons/static';
 import { useTranslation } from 'react-i18next';
-import { LT, LT_RADII, LT_SHADOW, LT_SPACING } from '../../config/lightTheme';
+import { LT, LT_RADII, LT_SPACING, DISCIPLINE } from '../../config/lightTheme';
 
 export function QuizPhase({
   currentQuestion,
@@ -193,8 +193,8 @@ const styles = StyleSheet.create({
   },
   stepChip: {
     alignSelf: 'flex-start',
-    backgroundColor: LT.surfaceContainerHigh,
-    paddingHorizontal: 10,
+    backgroundColor: DISCIPLINE.ink,
+    paddingHorizontal: 12,
     paddingVertical: 5,
     borderRadius: LT_RADII.pill,
   },
@@ -202,13 +202,13 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '900',
     letterSpacing: 1.5,
-    color: LT.onSurfaceVariant,
+    color: DISCIPLINE.onInk,
   },
   title: {
-    fontSize: 22,
-    fontWeight: '900',
-    color: LT.onSurface,
-    lineHeight: 28,
+    fontSize: 27,
+    fontWeight: '800',
+    color: DISCIPLINE.ink,
+    lineHeight: 34,
   },
   questionSubtitle: {
     fontSize: 13,
@@ -227,8 +227,8 @@ const styles = StyleSheet.create({
     borderRadius: LT_RADII.lg,
     padding: 14,
     borderWidth: 1.5,
-    borderColor: LT.outlineVariant,
-    ...LT_SHADOW.ambient,
+    borderColor: DISCIPLINE.line,
+    minHeight: 58,
   },
   optionCardSelected: {
     borderColor: LT.primaryContainer,
@@ -252,10 +252,10 @@ const styles = StyleSheet.create({
   },
   optionText: {
     flex: 1,
-    fontSize: 15,
-    fontWeight: '600',
-    color: LT.onSurface,
-    lineHeight: 20,
+    fontSize: 17,
+    fontWeight: '500',
+    color: DISCIPLINE.ink,
+    lineHeight: 25,
   },
   explainBox: {
     marginTop: 18,

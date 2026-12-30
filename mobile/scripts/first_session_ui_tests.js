@@ -20,13 +20,13 @@ const translate = locale => (key, fallback, vars) => {
   return value.replace(/{{(\w+)}}/g, (_, k) => (vars || fallback || {})[k] ?? '');
 };
 const noop = () => {};
-function harness(name, { locale = en, width = 375, fontScale = 1, progress = {}, premium = false, activePathId = 'dopamine-detox', offer = null, storeError = null } = {}) {
+function harness(name, { locale = en, width = 375, fontScale = 1, progress = {}, premium = false, todayCompleted = false, activePathId = 'dopamine-detox', offer = null, storeError = null } = {}) {
   let slots = [], cursor = 0, effects = [], dirty = false;
   const navigations = [], purchases = [], alerts = [];
   let offerReads = 0;
   const t = translate(locale);
   const animation = () => ({ start: noop, stop: noop });
-  const app = { _loaded: true, todayCompleted: false, pathProgress: progress, activePathId, isPremium: premium, hearts: 5, currentStreak: 0,
+  const app = { _loaded: true, todayCompleted, pathProgress: progress, activePathId, isPremium: premium, hearts: 5, currentStreak: 0,
     setActivePath: value => { app.activePathId = value; }, setPremium: noop, gainHeart: noop };
   const mocks = {
     react: { ...React, useState(initial) {
@@ -58,7 +58,7 @@ function harness(name, { locale = en, width = 375, fontScale = 1, progress = {},
     '../contexts/AppContext': { useApp: () => app },
     '../contexts/AuthContext': { useAuth: () => ({ user: null }) },
     '../data/paths': paths,
-    '../config/lightTheme': { LT: {}, LT_SPACING: { containerMargin: 20 }, LT_RADIUS: {} },
+    '../config/lightTheme': loadModule(path.join(__dirname, '../src/config/lightTheme.js')),
     '../components/BannerAdBox': 'BannerAdBox', '../components/OutOfHeartsModal': 'Hearts',
     '../components/StreakInfoModal': 'Streak', '../components/LightTopAppBar': 'AppBar',
     '../components/PathCertificateCard': 'Certificate',
@@ -136,6 +136,19 @@ async function main() {
 
       const pathScreen = harness('PathScreen', { locale, width, fontScale, progress: completed(7) });
       const tree = pathScreen.render();
+      const routeMeter = id(tree, 'path-progress-meter');
+      assert(routeMeter, 'Path must show actual completed/total progress at the top');
+      assert.deepEqual(routeMeter.props.accessibilityValue, { min: 0, max: 50, now: 7 });
+      const homeMeter = id(freeTree, 'home-progress-meter');
+      assert(homeMeter, 'Home mission must show actual progress in active path');
+      assert.deepEqual(homeMeter.props.accessibilityValue, { min: 0, max: 50, now: 7 });
+      const returned = harness('HomeScreen', { locale, width, fontScale, progress: completed(7), todayCompleted: true });
+      const returnedTree = returned.render();
+      assert(id(returnedTree, 'home-return-plan'), 'After completing today, show actual next lesson, not just generic button');
+      assert(elements(id(returnedTree, 'home-return-plan')).some(n => typeof n.props.children === 'string' && n.props.children.includes(locale.lessons?.['dopamine-detox']?.[8]?.title || '8')));
+      const homeNodes = elements(freeTree);
+      assert(homeNodes.indexOf(freeCta) < homeNodes.findIndex(n => n.type === 'DailySummit'), 'Daily mission action must appear before decorative art');
+
       const next = id(tree, 'path-next-lesson');
       assert(next, 'Next lesson must be immediately visible before the 50-lesson history');
       assert(flatten(next.props.style).minHeight >= 44, 'Quick action touch target');

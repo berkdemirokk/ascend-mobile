@@ -26,6 +26,7 @@ import {
   getCurrentLesson,
   getLessonById,
   getLessonAccessState,
+  getPathProgress,
 } from '../data/paths';
 import DailySummit from '../components/home/DailySummit';
 import LightTopAppBar from '../components/LightTopAppBar';
@@ -74,7 +75,7 @@ import {
   dominantReflectionCategory,
   collectReflectionTexts,
 } from '../services/reflectionSignals';
-import { LT, LT_SPACING, LT_RADIUS } from '../config/lightTheme';
+import { LT, LT_SPACING, LT_RADIUS, DISCIPLINE } from '../config/lightTheme';
 
 export default function HomeScreen({ navigation }) {
   const { t, i18n } = useTranslation();
@@ -355,6 +356,7 @@ export default function HomeScreen({ navigation }) {
     [activePath, pathProgress],
   );
 
+  const journeyProgress = getPathProgress(activePath, pathProgress);
   const nextRequiresPremium = getLessonAccessState(currentLesson, pathProgress, isPremium) === 'premium';
   const nextLessonAction = nextRequiresPremium
     ? t('path.premiumLocked', 'Premium ile aç')
@@ -512,7 +514,6 @@ export default function HomeScreen({ navigation }) {
         </View>
 
         <View style={[styles.ctaCard, todayCompleted && styles.ctaCardDone]}>
-          <DailySummit complete={todayCompleted} />
           <View style={styles.lessonBody}>
             <View style={styles.ctaCardHeader}>
               <Text style={styles.ctaCardLabel}>
@@ -524,7 +525,7 @@ export default function HomeScreen({ navigation }) {
                 <MaterialIcons
                   name={activePath.materialIcon}
                   size={12}
-                  color={LT.onSurfaceVariant}
+                  color={DISCIPLINE.onInkMuted}
                 />
                 <Text style={styles.ctaPathBadgeText}>
                   {t(`paths.${activePath.id}.shortTitle`, activePath.id)}
@@ -570,6 +571,12 @@ export default function HomeScreen({ navigation }) {
                     )}
             </Text>
 
+            {todayCompleted && currentLesson ? (
+              <View testID="home-return-plan" style={styles.returnPlan}>
+                <Text style={styles.journeyMeterText}>{t('path.nextLesson', 'Sıradaki ders')}</Text>
+                <Text style={styles.returnPlanTitle}>{`${t('path.lessonLabel', 'Ders')} ${currentLesson.order} · ${t(`lessons.${currentLesson.pathId}.${currentLesson.order}.title`, `${t('path.lessonLabel', 'Ders')} ${currentLesson.order}`)}`}</Text>
+              </View>
+            ) : null}
             {currentLesson ? (
               <TouchableOpacity
                 testID="home-next-lesson"
@@ -593,7 +600,7 @@ export default function HomeScreen({ navigation }) {
                 <MaterialIcons
                   name={nextRequiresPremium ? 'lock' : 'arrow-forward'}
                   size={20}
-                  color={todayCompleted ? LT.primary : LT.onPrimary}
+                  color={LT.onPrimary}
                 />
               </TouchableOpacity>
             ) : (
@@ -616,9 +623,19 @@ export default function HomeScreen({ navigation }) {
                 activeOpacity={0.85}
               >
                 <Text style={styles.otherPathsText}>{t('home.viewPaths', 'YOLLARA GÖZAT')}</Text>
-                <MaterialIcons name="chevron-right" size={20} color={LT.primary} />
+                <MaterialIcons name="chevron-right" size={20} color={DISCIPLINE.onInk} />
               </TouchableOpacity>
             ) : null}
+            <View testID="home-progress-meter" accessibilityRole="progressbar"
+              accessibilityLabel={t('path.lessonProgress', 'İlerleme')}
+              accessibilityValue={{ min: 0, max: journeyProgress.total, now: journeyProgress.completed }}
+              style={styles.journeyMeter}>
+              <View style={styles.journeyMeterLabels}>
+                <Text style={styles.journeyMeterText}>{journeyProgress.completed} / {journeyProgress.total} {t('path.lessonsLabel', 'ders')}</Text>
+                <Text style={styles.journeyMeterText}>{journeyProgress.percent}%</Text>
+              </View>
+              <View style={styles.journeyTrack}><View style={[styles.journeyFill, { width: `${Math.min(100, journeyProgress.percent)}%` }]} /></View>
+            </View>
             <View style={styles.missionSteps}>
               <View
                 style={styles.missionStep}
@@ -626,7 +643,7 @@ export default function HomeScreen({ navigation }) {
                 <MaterialIcons
                   name={todayCompleted ? 'check-circle' : 'play-circle-filled'}
                   size={16}
-                  color={todayCompleted ? LT.success : LT.primary}
+                  color={todayCompleted ? DISCIPLINE.progress : DISCIPLINE.onInk}
                 />
                 <Text
                   style={[
@@ -645,7 +662,7 @@ export default function HomeScreen({ navigation }) {
                 <MaterialIcons
                   name={dailyDeckDone ? 'check-circle' : 'auto-awesome'}
                   size={16}
-                  color={dailyDeckDone ? LT.success : LT.tertiary}
+                  color={dailyDeckDone ? DISCIPLINE.progress : DISCIPLINE.onInk}
                 />
                 <Text
                   style={[
@@ -660,7 +677,11 @@ export default function HomeScreen({ navigation }) {
               </View>
             </View>
           </View>
+          <DailySummit complete={todayCompleted} />
         </View>
+
+        {/* Real 7-day habit evidence directly after today’s mission. */}
+        <HabitChain chainDays={chainDays} />
 
         {/* Streak Hero Card */}
         <StreakHeroCard
@@ -738,8 +759,6 @@ export default function HomeScreen({ navigation }) {
           />
         ) : null}
 
-        {/* Habit chain — last 7 days */}
-        <HabitChain chainDays={chainDays} />
 
         {/* Daily Deck CTA — bite-sized morning ritual (~3 minutes
             of 6 micro-cards). Hidden once today's deck is done so
@@ -1184,7 +1203,7 @@ function capitalize(s) {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: LT.background,
+    backgroundColor: DISCIPLINE.paper,
   },
   scrollContent: {
     paddingBottom: 32,
@@ -1496,13 +1515,13 @@ const styles = StyleSheet.create({
   ctaCard: {
     marginHorizontal: LT_SPACING.containerMargin,
     marginBottom: 16,
-    backgroundColor: LT.surfaceContainerLowest,
-    borderRadius: 22,
+    backgroundColor: DISCIPLINE.ink,
+    borderRadius: DISCIPLINE.radius,
     overflow: 'hidden',
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: '#DADFE2',
+    borderColor: DISCIPLINE.ink,
   },
-  ctaCardDone: { borderColor: '#B3D4BD' },
+  ctaCardDone: { borderColor: DISCIPLINE.progress },
   lessonBody: { padding: 20 },
   ctaCardHeader: {
     flexWrap: 'wrap',
@@ -1512,22 +1531,29 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 12,
   },
-  ctaCardLabel: { fontSize: 12, fontWeight: '700', letterSpacing: 0.6, color: LT.primary },
+  ctaCardLabel: { fontSize: 12, fontWeight: '700', letterSpacing: 0.6, color: DISCIPLINE.progress },
   ctaPathBadge: { flexDirection: 'row', alignItems: 'center', gap: 5, maxWidth: '100%' },
-  ctaPathBadgeText: { flexShrink: 1, fontSize: 13, fontWeight: '600', color: '#475967' },
+  ctaPathBadgeText: { flexShrink: 1, fontSize: 13, fontWeight: '600', color: DISCIPLINE.onInkMuted },
   ctaTitle: {
     fontSize: 28,
     fontWeight: '800',
     letterSpacing: -0.7,
-    color: '#162F40',
+    color: DISCIPLINE.onInk,
     lineHeight: 34,
     marginBottom: 8,
   },
-  ctaDescription: { fontSize: 16, color: '#465865', lineHeight: 24, marginBottom: 20 },
+  ctaDescription: { fontSize: 16, color: DISCIPLINE.onInkMuted, lineHeight: 24, marginBottom: 20 },
   missionSteps: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, marginTop: 16 },
   missionStep: { flexDirection: 'row', alignItems: 'center', gap: 5, maxWidth: '100%' },
-  missionStepText: { flexShrink: 1, fontSize: 13, fontWeight: '500', color: '#465865' },
-  missionStepTextDone: { color: LT.success },
+  missionStepText: { flexShrink: 1, fontSize: 13, fontWeight: '500', color: DISCIPLINE.onInkMuted },
+  missionStepTextDone: { color: DISCIPLINE.progress },
+  returnPlan: { borderLeftWidth: 2, borderLeftColor: DISCIPLINE.progress, paddingLeft: 12, marginBottom: 16, gap: 4 },
+  returnPlanTitle: { color: DISCIPLINE.onInk, fontSize: 17, fontWeight: '700', lineHeight: 24 },
+  journeyMeter: { marginTop: 20, gap: 8 },
+  journeyMeterLabels: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8 },
+  journeyMeterText: { fontSize: 13, fontWeight: '600', color: DISCIPLINE.onInkMuted },
+  journeyTrack: { height: 6, backgroundColor: DISCIPLINE.inkTrack, borderRadius: 6, overflow: 'hidden' },
+  journeyFill: { height: '100%', borderRadius: 6, backgroundColor: DISCIPLINE.progress },
   ctaButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1544,11 +1570,11 @@ const styles = StyleSheet.create({
     elevation: 0,
   },
   otherPathsButton: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 10 },
-  otherPathsText: { flexShrink: 1, textAlign: 'center', fontSize: 14, fontWeight: '700', color: LT.primary },
+  otherPathsText: { flexShrink: 1, textAlign: 'center', fontSize: 14, fontWeight: '700', color: DISCIPLINE.onInk },
   ctaButtonSecondary: {
     backgroundColor: 'transparent',
     borderWidth: 1.5,
-    borderColor: LT.outlineVariant,
+    borderColor: DISCIPLINE.onInkMuted,
     shadowOpacity: 0,
     elevation: 0,
   },
@@ -1563,7 +1589,7 @@ const styles = StyleSheet.create({
   ctaButtonTextSecondary: {
     flexShrink: 1,
     textAlign: 'center',
-    color: LT.onSurface,
+    color: DISCIPLINE.onInk,
     fontSize: 17,
     fontWeight: '700',
     letterSpacing: 0,

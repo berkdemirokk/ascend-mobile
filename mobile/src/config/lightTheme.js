@@ -167,3 +167,10 @@ export const LT_SHADOW = {
     elevation: 2,
   },
 };
+
+// Journey-only palette grounded in the existing summit illustration.
+export const DISCIPLINE = {
+  paper: '#F5F2EC', ink: '#182F3E', muted: '#475967', line: '#DDD8CF',
+  onInk: '#FFFDF7', onInkMuted: '#D7E1E3', inkTrack: '#49616F',
+  progress: '#B9D8CF', action: '#B70006', radius: 18,
+};
