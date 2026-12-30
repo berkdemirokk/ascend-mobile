@@ -1,7 +1,7 @@
 """Prepare a disposable simulator-only checkout. Never run on an app release branch."""
 import json, pathlib, subprocess, sys
 ROOT = pathlib.Path(sys.argv[1]).resolve()
-SOURCE = '5c5608c640bd90955f2c814e018ca25cde6ca324'
+SOURCE = '10d7dd69638a0473177c1f2ed5e1a7638876acb2'
 assert subprocess.check_output(['git','-C',str(ROOT),'rev-parse','HEAD'], text=True).strip() == SOURCE
 mobile = ROOT/'mobile'
 def write(p, data):

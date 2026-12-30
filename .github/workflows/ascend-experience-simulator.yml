@@ -1,7 +1,7 @@
 name: Ascend recovery - bilingual semantic native fixture
 on:
   push:
-    branches: ['qa/ascend-147-intel-1230']
+    branches: ['qa/ascend-147-audit-1230']
     paths: ['.github/workflows/ascend-experience-simulator.yml']
 permissions:
   contents: read
@@ -10,12 +10,12 @@ concurrency:
   cancel-in-progress: false
 jobs:
   render:
-    if: github.repository == 'berkdemirokk/ascend-mobile' && github.ref == 'refs/heads/qa/ascend-147-intel-1230'
+    if: github.repository == 'berkdemirokk/ascend-mobile' && github.ref == 'refs/heads/qa/ascend-147-audit-1230'
     runs-on: macos-26-intel
     timeout-minutes: 75
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
-      SOURCE_SHA: 5c5608c640bd90955f2c814e018ca25cde6ca324
+      SOURCE_SHA: 10d7dd69638a0473177c1f2ed5e1a7638876acb2
       EXPO_NO_TELEMETRY: '1'
       EXPO_OFFLINE: '1'
       EXPO_NO_DOTENV: '1'
@@ -31,7 +31,7 @@ jobs:
       - name: Checkout exact design source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 5c5608c640bd90955f2c814e018ca25cde6ca324
+          ref: 10d7dd69638a0473177c1f2ed5e1a7638876acb2
           path: candidate
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
