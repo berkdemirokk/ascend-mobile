@@ -8,6 +8,7 @@ import {
   BackHandler,
   StatusBar,
   StyleSheet,
+  useWindowDimensions,
 } from 'react-native';
 import {
   AccessibleTouchableOpacity as TouchableOpacity,
@@ -20,7 +21,6 @@ import {
   purchasePremium,
   restorePurchases,
   getAvailablePackages,
-  getPurchasesDiagnostics,
 } from '../services/purchases';
 import { getPaywallVariant, logPaywallEvent } from '../config/paywallVariants';
 import { track } from '../services/analytics';
@@ -30,7 +30,7 @@ import { openLegalLink } from '../utils/openLegalLink';
 import { LEGAL } from '../config/constants';
 
 const formatStoreCurrency = (amount, currencyCode) => {
-  if (typeof amount !== 'number') return '—';
+  if (!Number.isFinite(amount) || amount <= 0 || !/^[A-Z]{3}$/.test(currencyCode || '')) return null;
   try {
     if (
       currencyCode &&
@@ -43,11 +43,13 @@ const formatStoreCurrency = (amount, currencyCode) => {
       }).format(amount);
     }
   } catch {}
-  return `${amount.toFixed(2)} ${currencyCode || ''}`.trim();
+  return `${amount.toFixed(2)} ${currencyCode}`;
 };
 
 export default function PaywallScreen({ navigation, route }) {
   const { t } = useTranslation();
+  const { width, fontScale } = useWindowDimensions();
+  const compact = width < 360 || fontScale > 1.15;
   const { setPremium } = useApp();
   const { user } = useAuth();
   const source = route?.params?.source || 'unknown';
@@ -63,7 +65,16 @@ export default function PaywallScreen({ navigation, route }) {
     setLoadingPackages(true);
     try {
       const pkgs = await getAvailablePackages();
-      setPackages(pkgs || { monthly: null, yearly: null });
+      // A returned StoreKit package without displayable price is not a
+      // sellable UI state. Never offer a purchase with placeholder pricing.
+      const priced = period => {
+        const candidate = pkgs?.[period];
+        const price = candidate?.product?.priceString;
+        return typeof price === 'string' && price.trim() && price.trim() !== '—' ? candidate : null;
+      };
+      setPackages({ monthly: priced('monthly'), yearly: priced('yearly') });
+    } catch {
+      setPackages({ monthly: null, yearly: null });
     } finally {
       setLoadingPackages(false);
     }
@@ -109,12 +120,10 @@ export default function PaywallScreen({ navigation, route }) {
   // When packages are unresolved we render placeholder "—" instead.
   const monthlyPrice = packages.monthly?.product?.priceString || '—';
   const yearlyPrice = packages.yearly?.product?.priceString || '—';
-  const yearlyPerMonth = packages.yearly?.product?.price
-    ? formatStoreCurrency(
-        packages.yearly.product.price / 12,
-        packages.yearly.product.currencyCode,
-      )
-    : '—';
+  const yearlyPerMonth = formatStoreCurrency(
+    packages.yearly?.product?.price / 12,
+    packages.yearly?.product?.currencyCode,
+  );
 
   const closePaywall = () => {
     if (afterClose?.name) {
@@ -402,7 +411,7 @@ export default function PaywallScreen({ navigation, route }) {
         </View>
 
         {/* Trust signals row */}
-        <View style={styles.trustRow}>
+        <View style={[styles.trustRow, compact && styles.trustRowCompact]}>
           <View style={styles.trustItem}>
             <MaterialIcons name="lock" size={20} color={LT.onSurfaceVariant} />
             <Text style={styles.trustLabel}>
@@ -423,6 +432,157 @@ export default function PaywallScreen({ navigation, route }) {
           </View>
         </View>
 
+        {/* Price cards */}
+        {loadingPackages ? (
+          <View testID="paywall-loading" accessibilityLiveRegion="polite" style={styles.loadingBox}>
+            <ActivityIndicator color={LT.primaryContainer} />
+            <Text style={styles.loadingText}>
+              {t('paywall.loadingPrices', 'Fiyatlar yükleniyor...')}
+            </Text>
+          </View>
+        ) : !packages.monthly && !packages.yearly ? (
+          <View testID="paywall-error" accessibilityLiveRegion="polite" style={styles.errorBox}>
+            <MaterialIcons name="warning" size={32} color={LT.primary} />
+            <Text style={styles.errorTitle}>
+              {t('paywall.notReadyTitle', 'Abonelikler yüklenemedi')}
+            </Text>
+            <Text style={styles.errorBody}>
+              {t(
+                'paywall.notReadyBodyShort',
+                'Mağaza bağlantısı kurulamadı. Birkaç dakika sonra tekrar dene.',
+              )}
+            </Text>
+            <TouchableOpacity
+              onPress={handleRetryPackages}
+              disabled={packagesBusy}
+              style={styles.retryBtn}
+            >
+              <Text style={styles.retryText}>
+                {t('common.tryAgain', 'Tekrar dene')}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        ) : (
+          <View style={styles.priceCards}>
+            {['yearly', 'monthly'].map((period) => {
+              if (!packages[period]) return null;
+              const active = selected === period;
+              const yearly = period === 'yearly';
+              const label = yearly ? t('paywall.yearly', 'Yıllık') : t('paywall.monthly', 'Aylık');
+              const price = yearly ? yearlyPrice : monthlyPrice;
+              const detail = yearly
+                ? yearlyPerMonth
+                  ? t('paywall.yearlyEquivalent', 'Yıllık tahsil edilir · Aylık karşılığı {{price}}', { price: yearlyPerMonth })
+                  : t('paywall.billedYearly', 'Yıllık tahsil edilir')
+                : t('paywall.billedMonthly', 'Her ay faturalandırılır');
+              return (
+                <TouchableOpacity
+                  key={period}
+                  testID={`paywall-plan-${period}`}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: active, disabled: packagesBusy }}
+                  accessibilityLabel={[label, price, detail].join(', ')}
+                  disabled={packagesBusy}
+                  onPress={() => setSelected(period)}
+                  activeOpacity={0.85}
+                  style={[styles.priceCard, active && styles.priceCardActive]}
+                >
+                  <MaterialIcons name={active ? 'radio-button-checked' : 'radio-button-unchecked'}
+                    size={24} color={active ? LT.primary : LT.onSurfaceVariant} />
+                  <View style={styles.priceDetails}>
+                    <View testID={`paywall-price-line-${period}`} style={[styles.priceLine, compact && styles.priceLineCompact]}>
+                      <Text style={styles.pricePeriod}>{label}</Text>
+                      <Text style={styles.priceAmount}>{price}</Text>
+                    </View>
+                    <Text style={styles.pricePerMonth}>{detail}</Text>
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        )}
+
+        {/* Apple-required subscription disclosure (Guideline 3.1.2(a)).
+            Must state: actual price, billing period, and auto-renewal
+            on the same screen as the CTA, before the user taps it.
+            We build this from the
+            real StoreKit price so it matches what they'll be charged. */}
+        <Text testID="paywall-disclosure" accessibilityLiveRegion="polite" style={styles.footerNote}>
+          {packagesReady
+            ? subscriptionDisclosure
+            : t(
+                'paywall.autoRenew',
+                'Abonelik otomatik olarak yenilenir. İstediğin zaman ayarlardan veya App Store hesabından iptal edebilirsin.',
+              )}
+        </Text>
+
+        {/* CTA retries StoreKit loading when packages are unresolved.
+            It only starts purchase after actual StoreKit packages exist. */}
+        <TouchableOpacity
+          testID="paywall-cta"
+          accessibilityRole="button"
+          accessibilityState={{ disabled: packagesBusy, busy: packagesBusy }}
+          onPress={handleCtaPress}
+          disabled={packagesBusy}
+          activeOpacity={0.9}
+          style={styles.ctaShadow}
+        >
+          <View
+            testID="paywall-cta-fill"
+            style={[
+              styles.ctaButton,
+              packagesBusy && { opacity: 0.6 },
+            ]}
+          >
+            {isSubscribing || loadingPackages ? (
+              <ActivityIndicator color={LT.onPrimary} />
+            ) : (
+              <Text style={styles.ctaText}>
+                {packagesReady
+                  ? t(variant?.ctaText || 'paywall.ctaTrial', 'Premium ile devam et')
+                  : t('paywall.retryPrices', 'Fiyatları tekrar yükle')}
+              </Text>
+            )}
+          </View>
+        </TouchableOpacity>
+
+        {/* Legal links — required by Apple Guideline 3.1.2 */}
+        <View style={[styles.legalRow, compact && styles.legalRowCompact]}>
+          <TouchableOpacity
+            accessibilityRole="link"
+            style={styles.legalTarget}
+            onPress={() => openLegalLink(LEGAL.PRIVACY_URL, t)}
+            activeOpacity={0.7}
+          >
+            <Text style={styles.legalLink}>
+              {t('paywall.privacyPolicy', 'Gizlilik Politikası')}
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            accessibilityRole="link"
+            style={styles.legalTarget}
+            onPress={() => openLegalLink(LEGAL.TERMS_URL, t)}
+            activeOpacity={0.7}
+          >
+            <Text style={styles.legalLink}>
+              {t('paywall.termsOfService', 'Kullanım Koşulları')}
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        <TouchableOpacity
+          onPress={handleRestore}
+          disabled={packagesBusy}
+          style={styles.restoreBtn}
+        >
+          {isRestoring ? (
+            <ActivityIndicator color={LT.primary} size="small" />
+          ) : (
+            <Text style={styles.restoreText}>
+              {t('settings.restorePurchases', 'Satın Alımları Geri Yükle')}
+            </Text>
+          )}
+        </TouchableOpacity>
         {/* Features */}
         <View style={styles.features}>
           <FeatureRow
@@ -452,157 +612,6 @@ export default function PaywallScreen({ navigation, route }) {
           />
         </View>
 
-        {/* Price cards */}
-        {loadingPackages ? (
-          <View style={styles.loadingBox}>
-            <ActivityIndicator color={LT.primaryContainer} />
-            <Text style={styles.loadingText}>
-              {t('paywall.loadingPrices', 'Fiyatlar yükleniyor...')}
-            </Text>
-          </View>
-        ) : !packages.monthly && !packages.yearly ? (
-          <View style={styles.errorBox}>
-            <MaterialIcons name="warning" size={32} color={LT.primary} />
-            <Text style={styles.errorTitle}>
-              {t('paywall.notReadyTitle', 'Abonelikler yüklenemedi')}
-            </Text>
-            <Text style={styles.errorBody}>
-              {t(
-                'paywall.notReadyBodyShort',
-                'Mağaza bağlantısı kurulamadı. Birkaç dakika sonra tekrar dene.',
-              )}
-            </Text>
-            {(() => {
-              const diag = getPurchasesDiagnostics();
-              const detail = diag.lastOfferingsError || diag.lastInitError;
-              if (!detail) return null;
-              return (
-                <Text style={styles.errorDetail} numberOfLines={2}>
-                  {detail}
-                </Text>
-              );
-            })()}
-            <TouchableOpacity
-              onPress={handleRetryPackages}
-              style={styles.retryBtn}
-            >
-              <Text style={styles.retryText}>
-                {t('common.tryAgain', 'Tekrar dene')}
-              </Text>
-            </TouchableOpacity>
-          </View>
-        ) : (
-          <View style={styles.priceCards}>
-            {['yearly', 'monthly'].map((period) => {
-              if (!packages[period]) return null;
-              const active = selected === period;
-              const yearly = period === 'yearly';
-              const label = yearly ? t('paywall.yearly', 'Yıllık') : t('paywall.monthly', 'Aylık');
-              const price = yearly ? yearlyPrice : monthlyPrice;
-              const detail = yearly
-                ? t('paywall.pricePerMonth', '{{price}} / ay', { price: yearlyPerMonth })
-                : t('paywall.billedMonthly', 'Her ay faturalandırılır');
-              return (
-                <TouchableOpacity
-                  key={period}
-                  accessibilityRole="radio"
-                  aria-checked={active}
-                  accessibilityState={{ checked: active, disabled: packagesBusy }}
-                  accessibilityLabel={[label, price, detail].join(', ')}
-                  disabled={packagesBusy}
-                  onPress={() => setSelected(period)}
-                  activeOpacity={0.85}
-                  style={[styles.priceCard, active && styles.priceCardActive]}
-                >
-                  <MaterialIcons name={active ? 'radio-button-checked' : 'radio-button-unchecked'}
-                    size={24} color={active ? LT.primary : LT.onSurfaceVariant} />
-                  <View style={styles.priceDetails}>
-                    <View style={styles.priceLine}>
-                      <Text style={styles.pricePeriod}>{label}</Text>
-                      <Text style={styles.priceAmount}>{price}</Text>
-                    </View>
-                    <Text style={styles.pricePerMonth}>{detail}</Text>
-                  </View>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-        )}
-
-        {/* CTA retries StoreKit loading when packages are unresolved.
-            It only starts purchase after actual StoreKit packages exist. */}
-        <TouchableOpacity
-          onPress={handleCtaPress}
-          disabled={packagesBusy}
-          activeOpacity={0.9}
-          style={styles.ctaShadow}
-        >
-          <View
-            style={[
-              styles.ctaButton,
-              packagesBusy && { opacity: 0.6 },
-            ]}
-          >
-            {isSubscribing || loadingPackages ? (
-              <ActivityIndicator color={LT.onPrimary} />
-            ) : (
-              <Text style={styles.ctaText}>
-                {packagesReady
-                  ? t(variant?.ctaText || 'paywall.ctaTrial', 'Premium ile devam et')
-                  : t('paywall.retryPrices', 'Fiyatları tekrar yükle')}
-              </Text>
-            )}
-          </View>
-        </TouchableOpacity>
-
-        {/* Apple-required subscription disclosure (Guideline 3.1.2(a)).
-            Must state: actual price, billing period, and auto-renewal
-            on the same screen as the CTA, before the user taps it.
-            We build this from the
-            real StoreKit price so it matches what they'll be charged. */}
-        <Text style={styles.footerNote}>
-          {packagesReady
-            ? subscriptionDisclosure
-            : t(
-                'paywall.autoRenew',
-                'Abonelik otomatik olarak yenilenir. İstediğin zaman ayarlardan veya App Store hesabından iptal edebilirsin.',
-              )}
-        </Text>
-
-        {/* Legal links — required by Apple Guideline 3.1.2 */}
-        <View style={styles.legalRow}>
-          <TouchableOpacity
-            onPress={() => openLegalLink(LEGAL.PRIVACY_URL, t)}
-            activeOpacity={0.7}
-          >
-            <Text style={styles.legalLink}>
-              {t('paywall.privacyPolicy', 'Gizlilik Politikası')}
-            </Text>
-          </TouchableOpacity>
-          <Text style={styles.legalSep}>·</Text>
-          <TouchableOpacity
-            onPress={() => openLegalLink(LEGAL.TERMS_URL, t)}
-            activeOpacity={0.7}
-          >
-            <Text style={styles.legalLink}>
-              {t('paywall.termsOfService', 'Kullanım Koşulları')}
-            </Text>
-          </TouchableOpacity>
-        </View>
-
-        <TouchableOpacity
-          onPress={handleRestore}
-          disabled={isSubscribing || isRestoring}
-          style={styles.restoreBtn}
-        >
-          {isRestoring ? (
-            <ActivityIndicator color={LT.primary} size="small" />
-          ) : (
-            <Text style={styles.restoreText}>
-              {t('settings.restorePurchases', 'Satın Alımları Geri Yükle')}
-            </Text>
-          )}
-        </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>
   );
@@ -711,11 +720,14 @@ const styles = StyleSheet.create({
     borderColor: LT.outlineVariant,
     marginBottom: 24,
   },
+  trustRowCompact: { flexWrap: 'wrap', rowGap: 12 },
   trustItem: {
+    flexShrink: 1,
     alignItems: 'center',
     gap: 4,
   },
   trustLabel: {
+    textAlign: 'center',
     color: LT.onSurfaceVariant,
     fontSize: 10,
     fontWeight: '800',
@@ -724,6 +736,7 @@ const styles = StyleSheet.create({
 
   // Features
   features: {
+    marginTop: 16,
     width: '100%',
     maxWidth: 420,
     gap: 12,
@@ -781,16 +794,8 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginBottom: 8,
   },
-  errorDetail: {
-    color: LT.onSurfaceVariant,
-    fontSize: 11,
-    textAlign: 'center',
-    fontStyle: 'italic',
-    opacity: 0.7,
-    marginBottom: 8,
-    paddingHorizontal: 8,
-  },
   retryBtn: {
+    minHeight: 44, justifyContent: 'center',
     backgroundColor: LT.primaryContainer,
     paddingHorizontal: 18,
     paddingVertical: 10,
@@ -806,11 +811,12 @@ const styles = StyleSheet.create({
     backgroundColor: LT.surfaceContainerLowest, minHeight: 82,
   },
   priceCardActive: { borderColor: LT.primary },
-  priceDetails: { flex: 1, gap: 5 },
+  priceDetails: { flex: 1, minWidth: 0, gap: 5 },
   priceLine: {
     flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline',
     justifyContent: 'space-between', columnGap: 10, rowGap: 4,
   },
+  priceLineCompact: { flexDirection: 'column', alignItems: 'flex-start' },
   pricePeriod: { fontSize: 16, fontWeight: '700', color: LT.onSurface },
   priceAmount: { fontSize: 22, fontWeight: '800', color: LT.onSurface, maxWidth: '100%' },
   pricePerMonth: { fontSize: 14, lineHeight: 20, color: LT.onSurfaceVariant },
@@ -827,13 +833,16 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   ctaButton: {
-    height: 64,
+    minHeight: 64,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
     borderRadius: 18,
     backgroundColor: LT.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
   ctaText: {
+    textAlign: 'center', flexShrink: 1,
     color: LT.onPrimary,
     fontSize: 18,
     fontWeight: '800',
@@ -842,33 +851,34 @@ const styles = StyleSheet.create({
 
   footerNote: {
     color: LT.onSurfaceVariant,
-    fontSize: 11,
-    lineHeight: 16,
+    fontSize: 13,
+    lineHeight: 19,
     textAlign: 'center',
-    maxWidth: 320,
-    marginBottom: 8,
+    width: '100%',
+    maxWidth: 420,
+    marginBottom: 12,
   },
   legalRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    width: '100%',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
     marginTop: 4,
     marginBottom: 4,
   },
+  legalRowCompact: { flexDirection: 'column' },
+  legalTarget: { minHeight: 44, maxWidth: '100%', justifyContent: 'center', paddingHorizontal: 8 },
   legalLink: {
+    textAlign: 'center',
     color: LT.primary,
     fontSize: 11,
     fontWeight: '700',
     textDecorationLine: 'underline',
   },
-  legalSep: {
-    color: LT.outline,
-    fontSize: 11,
-    fontWeight: '700',
-  },
   restoreBtn: {
-    paddingVertical: 12,
+    minHeight: 44, justifyContent: 'center', paddingVertical: 12,
   },
   restoreText: {
     color: LT.primary,

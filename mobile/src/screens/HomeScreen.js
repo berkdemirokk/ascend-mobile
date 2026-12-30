@@ -85,6 +85,7 @@ export default function HomeScreen({ navigation }) {
     pathProgress,
     activePathId,
     isPremium,
+    isInGracePeriod,
     currentStreak,
     longestStreak,
     totalXP,
@@ -172,7 +173,7 @@ export default function HomeScreen({ navigation }) {
       );
       return false;
     }
-    if (!isPremium && (hearts || 0) <= 0) {
+    if (!isPremium && !isInGracePeriod && (hearts || 0) <= 0) {
       setPendingLesson({ pathId, lessonId });
       setOutOfHeartsVisible(true);
       return false;
@@ -354,6 +355,13 @@ export default function HomeScreen({ navigation }) {
     [activePath, pathProgress],
   );
 
+  const nextRequiresPremium = getLessonAccessState(currentLesson, pathProgress, isPremium) === 'premium';
+  const nextLessonAction = nextRequiresPremium
+    ? t('path.premiumLocked', 'Premium ile aç')
+    : todayCompleted
+      ? t('home.nextLessonOptional', 'SIRADAKİ DERSİ AÇ')
+      : t('home.startNow', 'Derse başla · 5 dk');
+
   // Total lessons completed across all paths
   const totalCompleted = useMemo(() => {
     return Object.values(pathProgress || {}).reduce(
@@ -532,7 +540,9 @@ export default function HomeScreen({ navigation }) {
                       `lessons.${currentLesson.pathId}.${currentLesson.order}.title`,
                       `${t('path.lessonLabel', 'Ders')} ${currentLesson.order}`,
                     )
-                  : t('home.allDone', 'Tüm dersleri tamamladın')}
+                  : totalCompleted >= totalLessons
+                    ? t('home.allDone', 'Tüm dersleri tamamladın')
+                    : t('home.pathDone', 'Bu yolu tamamladın')}
             </Text>
 
             <Text style={styles.ctaDescription}>
@@ -562,6 +572,9 @@ export default function HomeScreen({ navigation }) {
 
             {currentLesson ? (
               <TouchableOpacity
+                testID="home-next-lesson"
+                accessibilityRole="button"
+                accessibilityLabel={nextLessonAction}
                 style={[
                   styles.ctaButton,
                   todayCompleted && styles.ctaButtonSecondary,
@@ -575,12 +588,10 @@ export default function HomeScreen({ navigation }) {
                     todayCompleted && styles.ctaButtonTextSecondary,
                   ]}
                 >
-                  {todayCompleted
-                    ? t('home.nextLessonOptional', 'SIRADAKİ DERSİ AÇ')
-                    : t('home.startNow', 'Derse başla · 5 dk')}
+                  {nextLessonAction}
                 </Text>
                 <MaterialIcons
-                  name="arrow-forward"
+                  name={nextRequiresPremium ? 'lock' : 'arrow-forward'}
                   size={20}
                   color={todayCompleted ? LT.primary : LT.onPrimary}
                 />
@@ -596,6 +607,18 @@ export default function HomeScreen({ navigation }) {
                 </Text>
               </TouchableOpacity>
             )}
+            {nextRequiresPremium ? (
+              <TouchableOpacity
+                testID="home-other-paths"
+                accessibilityRole="button"
+                onPress={() => navigation.navigate('Paths')}
+                style={styles.otherPathsButton}
+                activeOpacity={0.85}
+              >
+                <Text style={styles.otherPathsText}>{t('home.viewPaths', 'YOLLARA GÖZAT')}</Text>
+                <MaterialIcons name="chevron-right" size={20} color={LT.primary} />
+              </TouchableOpacity>
+            ) : null}
             <View style={styles.missionSteps}>
               <View
                 style={styles.missionStep}
@@ -1520,6 +1543,8 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 0,
   },
+  otherPathsButton: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 10 },
+  otherPathsText: { flexShrink: 1, textAlign: 'center', fontSize: 14, fontWeight: '700', color: LT.primary },
   ctaButtonSecondary: {
     backgroundColor: 'transparent',
     borderWidth: 1.5,

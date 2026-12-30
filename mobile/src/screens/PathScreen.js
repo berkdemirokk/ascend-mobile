@@ -1,18 +1,17 @@
 // PathScreen — Modern Kartlar (Stitch Vivid Impact light theme).
 // Shows the active path's lessons as a vertical card list.
-// Active lesson is highlighted with a red border + pulsing animation + CTA.
+// Active lesson is highlighted with a red border, static status and visible CTA.
 //
 // Backup of the previous (dark M3 Duolingo-style) screen:
 //   PathScreen.legacy.js
 
-import React, { useMemo, useEffect, useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
   ScrollView,
   StyleSheet,
-  Animated,
-  Easing,
+  useWindowDimensions,
   StatusBar,
   Alert,
 } from 'react-native';
@@ -27,6 +26,7 @@ import { useApp } from '../contexts/AppContext';
 import {
   PATHS,
   getPathLessons,
+  getCurrentLesson,
   getLessonAccessState,
   getPathProgress,
   getPathById,
@@ -43,11 +43,14 @@ import { LT, LT_SPACING, LT_RADIUS } from '../config/lightTheme';
 export default function PathScreen({ navigation }) {
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage === 'en' ? 'en-US' : 'tr-TR';
+  const { width, fontScale } = useWindowDimensions();
+  const compact = width < 360 || fontScale > 1.15;
   const {
     pathProgress,
     activePathId,
     setActivePath,
     isPremium,
+    isInGracePeriod,
     currentStreak,
     streakFreezes,
     hearts,
@@ -78,6 +81,15 @@ export default function PathScreen({ navigation }) {
     [activePath, pathProgress],
   );
 
+  const nextLesson = useMemo(() => getCurrentLesson(activePath, pathProgress), [activePath, pathProgress]);
+  const nextState = getLessonAccessState(nextLesson, pathProgress, isPremium);
+  const nextTitle = nextLesson
+    ? t(`lessons.${nextLesson.pathId}.${nextLesson.order}.title`, `${t('path.lessonLabel', 'Ders')} ${nextLesson.order}`)
+    : '';
+  const nextActionLabel = nextState === 'premium'
+    ? t('path.premiumLocked', 'Premium ile aç')
+    : t('path.resumeLesson', 'Derse devam et');
+
   const handleLessonTap = (lesson, finalState) => {
     if (finalState === 'premium') {
       navigation.navigate('Paywall', { source: 'path_locked_lesson' });
@@ -93,7 +105,7 @@ export default function PathScreen({ navigation }) {
       );
       return;
     }
-    if (!isPremium && (hearts || 0) <= 0 && finalState !== 'completed') {
+    if (!isPremium && !isInGracePeriod && (hearts || 0) <= 0 && finalState !== 'completed') {
       setPendingLesson({ pathId: lesson.pathId, lessonId: lesson.id });
       setOutOfHeartsVisible(true);
       return;
@@ -203,12 +215,15 @@ export default function PathScreen({ navigation }) {
           contentContainerStyle={styles.pathSwitcher}
         >
           {PATHS.map((p) => {
-            const isActive = p.id === activePathId;
+            const isActive = p.id === activePath.id;
             const pathProg =
               pathProgress?.[p.id]?.completed?.length || 0;
             return (
               <TouchableOpacity
                 key={p.id}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: isActive, selected: isActive }}
+                accessibilityLabel={t(`paths.${p.id}.title`, p.id)}
                 onPress={() => setActivePath(p.id)}
                 style={[styles.pathPill, isActive && styles.pathPillActive]}
                 activeOpacity={0.85}
@@ -223,7 +238,6 @@ export default function PathScreen({ navigation }) {
                     styles.pathPillText,
                     isActive && styles.pathPillTextActive,
                   ]}
-                  numberOfLines={1}
                 >
                   {t(`paths.${p.id}.shortTitle`, p.id)}
                 </Text>
@@ -242,6 +256,26 @@ export default function PathScreen({ navigation }) {
           })}
         </ScrollView>
 
+        {/* Keep the next actionable lesson above the chronological history. */}
+        {nextLesson ? (
+          <View style={styles.nextLessonPanel}>
+            <Text style={styles.nextLessonEyebrow}>{t('path.nextLesson', 'SIRADAKİ DERS')}</Text>
+            <Text style={styles.nextLessonTitle}>{t('path.lessonLabel', 'Ders')} {nextLesson.order} · {nextTitle}</Text>
+            <TouchableOpacity
+              testID="path-next-lesson"
+              accessibilityRole="button"
+              accessibilityLabel={`${nextActionLabel}, ${t('path.lessonLabel', 'Ders')} ${nextLesson.order}, ${nextTitle}`}
+              onPress={() => handleLessonTap(nextLesson, nextState)}
+              style={styles.nextLessonButton}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.nextLessonButtonText}>{nextActionLabel}</Text>
+              <MaterialIcons name={nextState === 'premium' ? 'lock' : 'arrow-forward'} size={20} color={LT.onPrimary} />
+            </TouchableOpacity>
+          </View>
+        ) : null}
+        <Text style={styles.allLessonsLabel}>{t('path.allLessons', 'TÜM DERSLER')}</Text>
+
         {/* Lesson Cards */}
         <View style={styles.cardsContainer}>
           {lessons.map((lesson) => {
@@ -251,7 +285,7 @@ export default function PathScreen({ navigation }) {
                 key={lesson.id}
                 lesson={lesson}
                 state={finalState}
-                pathColor={activePath.color}
+                compact={compact}
                 onPress={() => handleLessonTap(lesson, finalState)}
               />
             );
@@ -325,36 +359,12 @@ export default function PathScreen({ navigation }) {
 
 // ─── LessonCard ───────────────────────────────────────────────────────────────
 
-function LessonCard({ lesson, state, onPress }) {
+function LessonCard({ lesson, state, compact, onPress }) {
   const { t } = useTranslation();
   const isActive = state === 'current';
   const isCompleted = state === 'completed';
   const isLocked = state === 'locked';
   const isPremium = state === 'premium';
-
-  // Pulse animation only for active card
-  const pulseAnim = useRef(new Animated.Value(1)).current;
-  useEffect(() => {
-    if (!isActive) return undefined;
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulseAnim, {
-          toValue: 1.03,
-          duration: 1300,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-        Animated.timing(pulseAnim, {
-          toValue: 1,
-          duration: 1300,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [isActive, pulseAnim]);
 
   const orderText = String(lesson.order).padStart(2, '0');
   const i18nKeyTitle = `lessons.${lesson.pathId}.${lesson.order}.title`;
@@ -365,14 +375,17 @@ function LessonCard({ lesson, state, onPress }) {
     'Disiplin yolunda bir adım daha. Tap to start.',
   );
 
+  const statusLabel = isActive ? t('path.activeStage', 'Aktif ders')
+    : isCompleted ? t('path.completed', 'Tamamlandı')
+      : isPremium ? t('path.premiumLocked', 'Premium ile aç')
+        : t('path.locked', 'Kilitli');
+  const title = t(i18nKeyTitle, fallbackTitle);
+
   return (
-    <Animated.View
-      style={[
-        styles.cardOuter,
-        isActive && { transform: [{ scale: pulseAnim }] },
-      ]}
-    >
+    <View>
       <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityLabel={`${t('path.lessonLabel', 'Ders')} ${lesson.order}, ${title}, ${statusLabel}`}
         activeOpacity={isLocked ? 1 : 0.85}
         onPress={onPress}
         style={[
@@ -389,34 +402,34 @@ function LessonCard({ lesson, state, onPress }) {
             isActive && styles.cardBgNumberActive,
             (isLocked || isPremium) && styles.cardBgNumberLocked,
           ]}
+          accessible={false}
+          accessibilityElementsHidden
+          importantForAccessibility="no"
+          allowFontScaling={false}
           pointerEvents="none"
           numberOfLines={1}
         >
           {orderText}
         </Text>
 
-        <View style={styles.cardRow}>
-          <View style={styles.cardTextWrap}>
-            {isActive && (
-              <Text style={styles.cardActiveLabel}>
-                {t('path.activeStage', 'AKTİF DERS')}
-              </Text>
-            )}
+        <View style={[styles.cardRow, compact && styles.cardRowCompact]}>
+          <View style={[styles.cardTextWrap, compact && styles.cardTextWrapCompact]}>
+            <Text style={[styles.cardActiveLabel, !isActive && styles.cardStatusMuted]}>{statusLabel}</Text>
             <Text
               style={[
                 styles.cardTitle,
                 (isLocked || isPremium) && styles.cardTitleMuted,
               ]}
-              numberOfLines={2}
+              numberOfLines={compact ? undefined : 2}
             >
-              {t(i18nKeyTitle, fallbackTitle)}
+              {title}
             </Text>
             <Text
               style={[
                 styles.cardDescription,
                 (isLocked || isPremium) && styles.cardDescriptionMuted,
               ]}
-              numberOfLines={3}
+              numberOfLines={compact ? undefined : 3}
             >
               {t(i18nKeySummary, fallbackSummary)}
             </Text>
@@ -490,7 +503,7 @@ function LessonCard({ lesson, state, onPress }) {
           </View>
         )}
       </TouchableOpacity>
-    </Animated.View>
+    </View>
   );
 }
 
@@ -528,6 +541,7 @@ const styles = StyleSheet.create({
   },
   progressMeta: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 10,
     marginTop: 14,
@@ -596,6 +610,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   pathPill: {
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
@@ -643,9 +658,25 @@ const styles = StyleSheet.create({
     gap: 12,
   },
 
-  cardOuter: {
-    // wrapper so transform pulse doesn't clip
+  nextLessonPanel: {
+    marginHorizontal: LT_SPACING.containerMargin,
+    marginTop: 14,
+    marginBottom: 12,
+    padding: 16,
+    backgroundColor: LT.surfaceContainerLowest,
+    borderRadius: LT_RADIUS.xl,
+    borderColor: LT.primaryContainer,
+    borderWidth: 1.5,
+    gap: 10,
   },
+  nextLessonEyebrow: { fontSize: 12, fontWeight: '800', color: LT.primary, letterSpacing: 0.6 },
+  nextLessonTitle: { fontSize: 19, fontWeight: '800', color: LT.onSurface },
+  nextLessonButton: {
+    minHeight: 48, padding: 12, gap: 8, borderRadius: LT_RADIUS.lg,
+    backgroundColor: LT.primary, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+  },
+  nextLessonButtonText: { color: LT.onPrimary, fontSize: 16, fontWeight: '700', textAlign: 'center', flexShrink: 1 },
+  allLessonsLabel: { marginHorizontal: LT_SPACING.containerMargin, marginTop: 12, fontSize: 13, fontWeight: '800', color: LT.onSurfaceVariant },
 
   // Card base
   card: {
@@ -704,6 +735,8 @@ const styles = StyleSheet.create({
     gap: 12,
     zIndex: 1,
   },
+  cardRowCompact: { flexDirection: 'column', alignItems: 'stretch' },
+  cardTextWrapCompact: { flex: 0, paddingRight: 0 },
   cardTextWrap: {
     flex: 1,
     paddingRight: 8,
@@ -716,6 +749,7 @@ const styles = StyleSheet.create({
     color: LT.primaryContainer,
     marginBottom: 8,
   },
+  cardStatusMuted: { color: LT.onSurfaceVariant, letterSpacing: 0 },
   cardTitle: {
     fontSize: 22,
     fontWeight: '700',
