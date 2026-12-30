@@ -1,7 +1,7 @@
 name: Ascend recovery - bilingual semantic native fixture
 on:
   push:
-    branches: ['qa/ascend-147-proof-1230']
+    branches: ['qa/ascend-147-intel-1230']
     paths: ['.github/workflows/ascend-experience-simulator.yml']
 permissions:
   contents: read
@@ -10,12 +10,12 @@ concurrency:
   cancel-in-progress: false
 jobs:
   render:
-    if: github.repository == 'berkdemirokk/ascend-mobile' && github.ref == 'refs/heads/qa/ascend-147-proof-1230'
-    runs-on: macos-26
+    if: github.repository == 'berkdemirokk/ascend-mobile' && github.ref == 'refs/heads/qa/ascend-147-intel-1230'
+    runs-on: macos-26-intel
     timeout-minutes: 75
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
-      SOURCE_SHA: 03743f97f8cd3dc203a48414e148f1dbeb6b63cd
+      SOURCE_SHA: 5c5608c640bd90955f2c814e018ca25cde6ca324
       EXPO_NO_TELEMETRY: '1'
       EXPO_OFFLINE: '1'
       EXPO_NO_DOTENV: '1'
@@ -31,7 +31,7 @@ jobs:
       - name: Checkout exact design source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 03743f97f8cd3dc203a48414e148f1dbeb6b63cd
+          ref: 5c5608c640bd90955f2c814e018ca25cde6ca324
           path: candidate
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
@@ -43,7 +43,7 @@ jobs:
         working-directory: candidate/mobile
         run: |
           set -euo pipefail
-          test "$(uname -m)" = arm64
+          test "$(uname -m)" = x86_64
           xcodebuild -version
           xcrun simctl list runtimes available | grep iOS
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
@@ -82,7 +82,7 @@ jobs:
           workspace=$(find ios -maxdepth 1 -name '*.xcworkspace' -print -quit)
           test -n "$project" && test -n "$workspace"
           scheme=$(basename "$project" .xcodeproj)
-          xcodebuild -workspace "$workspace" -scheme "$scheme" -configuration Release -sdk iphonesimulator ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
+          xcodebuild -workspace "$workspace" -scheme "$scheme" -configuration Release -sdk iphonesimulator ARCHS=x86_64 ONLY_ACTIVE_ARCH=YES \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/ascend-derived" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build \
             2>&1 | tee "$RUNNER_TEMP/ascend-fixture/build.log"
       - name: Install reviewed Maestro 2.14.0 fixture driver
