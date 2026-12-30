@@ -17,7 +17,7 @@ class AnimatedValue {
   interpolate() { return 0; }
 }
 
-function createLessonHarness({ isPremium = false, isInGracePeriod = false, hasQuiz = true } = {}) {
+function createLessonHarness({ isPremium = false, isInGracePeriod = false, hasQuiz = true, teaching = "A teaching paragraph." } = {}) {
   const slots = [];
   const pendingEffects = [];
   const completions = [];
@@ -76,7 +76,7 @@ function createLessonHarness({ isPremium = false, isInGracePeriod = false, hasQu
     },
   };
   const theme = { LT: {}, LT_RADII: {}, LT_SHADOW: {}, LT_SPACING: {}, DISCIPLINE: {} };
-  const translate = (key, fallback) => key.endsWith('.teaching') ? 'A teaching paragraph.' : fallback;
+  const translate = (key, fallback) => key.endsWith('.teaching') ? teaching : fallback;
   const navigation = {
     goBack: () => navigations.push(['back']),
     replace: (...args) => navigations.push(args),
@@ -238,6 +238,7 @@ async function main() {
   const busyCta = cta(saving.render());
   assert.equal(busyCta.props.accessibilityState.busy, true, 'The next action exposes a visible save-in-progress state');
   assert(elements(busyCta).some(n => n.type === 'Text' && n.props.children === 'Yanıt kaydediliyor…'));
+  assert(!busyCta.props.style?.shadowOpacity, 'Disabled CTA must not glow');
   releaseAnswer();
   await answerRequest;
   assert(quiz(saving).element.props.revealed);
@@ -250,6 +251,8 @@ async function main() {
   const lessonTree = lessonLayout.render();
   const reading = lessonLayout.TeachingPhase({ title: 'A focused day', teachingPages: ['One', 'Two'], teachingPageIdx: 1 });
   assert(elements(reading).some(n => n.props.accessibilityRole === 'header' && n.props.children === 'A focused day'));
+  assert(!elements(reading).some(n => n.props.style?.height === 4), 'Only the lesson header displays a progress track');
+  assert(elements(reading).find(n => n.props.accessibilityRole === 'header').props.style.fontSize <= 24);
   const audio = elements(reading).find(n => n.props.accessibilityLabel === 'Dersin tamamını dinle');
   assert(audio && audio.props.style.minHeight >= 44);
   const practice = lessonLayout.CommitPhase({ action: 'Put phone away', reflectionPrompt: 'What did you notice?' });
@@ -258,7 +261,7 @@ async function main() {
   assert(find(practice, 'TextInput'));
   const progress = elements(lessonTree).find(n => n.props.accessibilityRole === 'progressbar');
   assert(progress, 'Expose the lesson phase progress to assistive technology');
-  assert.deepEqual(progress.props.accessibilityValue, { min: 0, max: 3, now: 1 });
+  assert.deepEqual(progress.props.accessibilityValue, { min: 0, max: 4, now: 1 });
   assert.equal(find(lessonTree, 'KeyboardAvoidingView')?.props.behavior, 'padding', 'iOS keyboard must not cover the reflection controls');
   const bottom = elements(lessonTree).find(n => n.props.testID === 'lesson-bottom-actions');
   assert(bottom && bottom.props.style.position !== 'absolute', 'Footer is in normal layout flow');
@@ -267,6 +270,13 @@ async function main() {
   const stopsBefore = lessonLayout.speechStops();
   cta(lessonLayout.render()).props.onPress();
   assert.equal(lessonLayout.speechStops(), stopsBefore + 1, 'Narration must stop before moving beyond teaching');
+  const progressValue = h => elements(h.render()).find(n => n.props.accessibilityRole === 'progressbar').props.accessibilityValue;
+  const fourPages = createLessonHarness({ teaching: 'One\n\nTwo\n\nThree\n\nFour' });
+  for (let step = 1; step <= 4; step++) {
+    assert.deepEqual(progressValue(fourPages), { min: 0, max: 7, now: step });
+    cta(fourPages.render()).props.onPress();
+  }
+  assert.deepEqual(progressValue(fourPages), { min: 0, max: 7, now: 5 });
   const quizProgress = elements(lessonLayout.render()).find(n => n.props.accessibilityRole === 'progressbar');
   assert.equal(quizProgress.props.accessibilityValue.now, 2);
 
@@ -291,12 +301,14 @@ async function main() {
     cta(h.render()).props.onPress();
     assert.notEqual(quiz(h).element.key, result.element.key, 'Next question starts with a fresh scroll view');
     assert.equal(quiz(h).element.props.quizIndex, 1);
+    assert.deepEqual(progressValue(h), { min: 0, max: 4, now: 3 });
     assert.equal(quiz(h).element.props.selectedAnswer, null);
     assert.equal(quiz(h).element.props.revealed, false);
     await quiz(h).choices[0].props.onPress();
     assert.equal(h.heartLosses(), flags.isPremium || flags.isInGracePeriod ? 0 : 1);
     cta(h.render()).props.onPress();
     assert.equal(cta(h.render()).props.disabled, true, 'Commitment is required before completion');
+    assert.deepEqual(progressValue(h), { min: 0, max: 4, now: 4 });
     find(h.render(), 'CommitPhase').props.setActionDone(true);
     assert.equal(cta(h.render()).props.disabled, false);
     await cta(h.render()).props.onPress();
@@ -304,7 +316,8 @@ async function main() {
     assert.equal(h.completions[0].quizCorrect, 1);
     assert.equal(h.completions[0].quizTotal, 2);
     assert.equal(h.completions[0].xp, 20);
-    assert(find(h.render(), 'ConfettiBurst'), 'Completion renders celebration');
+    assert(celebrationContinue(h.render()), 'Completion renders celebration');
+    assert(!find(h.render(), 'ConfettiBurst'), 'Reduced motion keeps the result without particles');
     h.route.params.lessonId = 'focus-2';
     assert(find(h.render(), 'TeachingPhase'), 'Changing lesson resets the phase');
     cta(h.render()).props.onPress();
@@ -314,6 +327,7 @@ async function main() {
     assert.doesNotThrow(h.render, 'Missing lesson must preserve hook count');
   }
   const noQuiz = createLessonHarness({ hasQuiz: false });
+  assert.deepEqual(progressValue(noQuiz), { min: 0, max: 2, now: 1 });
   cta(noQuiz.render()).props.onPress();
   assert(find(noQuiz.render(), 'CommitPhase'), 'Lessons without a quiz go directly to commitment');
   find(noQuiz.render(), 'CommitPhase').props.setActionDone(true);

@@ -238,3 +238,38 @@ async function main() {
   console.log('First-session UI contracts passed: Home premium routing and alternative, next lesson, 50 chronological cards, language, 320/375/430pt, 3.12x font scale, price loading/error/selection, exact pre-CTA billing. Native screenshot/VoiceOver remains unverified.');
 }
 main().catch(e => { console.error(e); process.exitCode = 1; });
+
+// Run the same tabs the offline simulator and AppNavigator mount. Exercise
+// language changes without remounting the navigator or resetting its routes.
+function verifyTabs() {
+  const filename = path.resolve(__dirname, '../src/navigation/MainTabs.js');
+  const { code } = babel.transformFileSync(filename, {
+    babelrc: false, configFile: false,
+    plugins: ['@babel/plugin-transform-modules-commonjs', ['@babel/plugin-transform-react-jsx', { runtime: 'automatic' }]],
+  });
+  const i18n = require('i18next').createInstance();
+  i18n.init({ lng: 'en', resources: { tr: { translation: tr }, en: { translation: en } }, fallbackLng: false });
+  const mocks = {
+    react: React, 'react/jsx-runtime': require('react/jsx-runtime'),
+    'react-i18next': { useTranslation: () => ({ t: i18n.t.bind(i18n) }) },
+    '@react-navigation/bottom-tabs': { createBottomTabNavigator: () => ({ Navigator: 'Navigator', Screen: 'Screen' }) },
+    '@react-native-vector-icons/material-icons/static': { MaterialIcons: 'Icon' },
+    '../config/lightTheme': { LT: {}, DISCIPLINE: {} },
+  };
+  const exports = {};
+  new Function('require', 'exports', code)(key => mocks[key], exports);
+  const tabs = exports.createMainTabs({ Home: noop, Paths: noop, Stats: noop, Profile: noop });
+  for (const [lng, labels] of [['en', ['Home','Paths','Stats','You']], ['tr', ['Ana','Yollar','İstatistik','Sen']], ['en', ['Home','Paths','Stats','You']]]) {
+    i18n.changeLanguage(lng);
+    const navigator = tabs();
+    const screens = React.Children.toArray(navigator.props.children);
+    assert.deepEqual(screens.map(s => s.props.name), ['Home','Paths','Stats','Profile']);
+    screens.forEach(({ props }, i) => {
+      const options = navigator.props.screenOptions({ route: { name: props.name } });
+      assert.equal(options.tabBarLabel, labels[i]);
+      assert.equal(options.tabBarAccessibilityLabel, labels[i]);
+      assert.equal(options.tabBarStyle.height, undefined, 'Navigator must own safe area height');
+    });
+  }
+}
+verifyTabs();

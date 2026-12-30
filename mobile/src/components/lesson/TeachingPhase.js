@@ -33,35 +33,11 @@ export function TeachingPhase({
 
   return (
     <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-      {/* Per-page step label */}
-      <View style={styles.teachingPageHeader}>
-        <Text style={styles.stepLabel}>{pageLabel}</Text>
-        {totalPages > 1 ? (
-          <Text style={styles.teachingPageCount}>
-            {teachingPageIdx + 1}/{totalPages}
-          </Text>
-        ) : null}
-      </View>
-
-      {/* Title only on the first page */}
+      <Text style={styles.stepLabel}>{pageLabel}</Text>
       <Text accessibilityRole="header" style={styles.title}>{title}</Text>
 
-      {/* Progress bar across pages */}
-      {totalPages > 1 ? (
-        <View style={styles.teachingProgressTrack}>
-          <View
-            style={[
-              styles.teachingProgressFill,
-              {
-                width: `${((teachingPageIdx + 1) / totalPages) * 100}%`,
-              },
-            ]}
-          />
-        </View>
-      ) : null}
-
-      {/* Paragraph card */}
       <View style={styles.teachingCard}>
+        <Text style={styles.teachingText}>{currentParagraph}</Text>
         <TouchableOpacity
           onPress={handleToggleSpeak}
           activeOpacity={0.85}
@@ -75,7 +51,7 @@ export function TeachingPhase({
           <MaterialIcons
             name={isSpeaking ? 'stop' : 'volume-up'}
             size={18}
-            color={LT.onPrimary}
+            color={DISCIPLINE.ink}
           />
           <Text style={styles.speakBtnText}>
             {isSpeaking
@@ -83,7 +59,6 @@ export function TeachingPhase({
               : t('lesson.listenWholeLesson', 'Dersin tamamını dinle')}
           </Text>
         </TouchableOpacity>
-        <Text style={styles.teachingText}>{currentParagraph}</Text>
       </View>
 
       {/* ProTip — only on last page */}
@@ -121,80 +96,33 @@ export function TeachingPhase({
 
 const styles = StyleSheet.create({
   content: {
+    flexGrow: 1,
+    justifyContent: 'center',
     paddingHorizontal: LT_SPACING.containerMargin,
-    paddingTop: 16,
-    paddingBottom: 24,
-  },
-  teachingPageHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    gap: 8,
-    alignItems: 'center',
-    marginBottom: 8,
+    paddingVertical: 24,
+    width: '100%',
+    maxWidth: 600,
+    alignSelf: 'center',
   },
   stepLabel: {
-    fontSize: 12,
-    fontWeight: '900',
-    letterSpacing: 1.5,
-    color: LT.primary,
-  },
-  teachingPageCount: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: LT.onSurfaceVariant,
+    fontSize: 13, fontWeight: '700', letterSpacing: 0.6,
+    color: LT.primary, marginBottom: 8,
   },
   title: {
-    fontSize: 30,
-    fontWeight: '800',
-    color: DISCIPLINE.ink,
-    lineHeight: 38,
-    marginBottom: 14,
+    fontSize: 24, fontWeight: '700', lineHeight: 30,
+    color: DISCIPLINE.ink, marginBottom: 14,
   },
-  teachingProgressTrack: {
-    height: 4,
-    backgroundColor: LT.surfaceContainerHigh,
-    borderRadius: LT_RADII.pill,
-    marginBottom: 16,
-    overflow: 'hidden',
-  },
-  teachingProgressFill: {
-    height: '100%',
-    backgroundColor: LT.primary,
-  },
-  teachingCard: {
-    backgroundColor: LT.surfaceContainerLowest,
-    borderRadius: DISCIPLINE.radius,
-    padding: 20,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: DISCIPLINE.line,
-    position: 'relative',
+  teachingCard: { marginBottom: 12 },
+  teachingText: {
+    fontSize: 18, fontWeight: '400', color: DISCIPLINE.ink, lineHeight: 28,
   },
   speakBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: DISCIPLINE.ink,
-    minHeight: 44,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: LT_RADII.pill,
-    alignSelf: 'flex-start',
-    marginBottom: 14,
+    flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start',
+    gap: 8, marginTop: 16, minHeight: 44, paddingVertical: 10, paddingHorizontal: 14,
+    backgroundColor: LT.surfaceContainerLowest, borderWidth: 1,
+    borderColor: DISCIPLINE.line, borderRadius: LT_RADII.pill,
   },
-  speakBtnText: {
-    flexShrink: 1,
-    fontSize: 13,
-    fontWeight: '800',
-    color: LT.onPrimary,
-  },
-  teachingText: {
-    fontSize: 18,
-    fontWeight: '400',
-    color: DISCIPLINE.ink,
-    lineHeight: 29,
-  },
+  speakBtnText: { flexShrink: 1, fontSize: 15, fontWeight: '600', color: DISCIPLINE.ink },
   proTipBox: {
     flexDirection: 'row',
     alignItems: 'flex-start',

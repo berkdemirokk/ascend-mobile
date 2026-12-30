@@ -1,13 +1,11 @@
 import React from 'react';
 import { View, ActivityIndicator, Linking } from 'react-native';
-import { MaterialIcons } from '@react-native-vector-icons/material-icons/static';
+import { createMainTabs } from './MainTabs';
 import {
   NavigationContainer,
   createNavigationContainerRef,
 } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { useTranslation } from 'react-i18next';
 
 // Top-level navigation ref — used by services (e.g., notifications.js)
 // that need to navigate from outside the React tree (background push
@@ -60,7 +58,6 @@ import ResetPasswordScreen from '../screens/auth/ResetPasswordScreen';
 import { LT } from '../config/lightTheme';
 
 const Stack = createNativeStackNavigator();
-const Tab = createBottomTabNavigator();
 
 const linking = {
   prefixes: ['ascend://'],
@@ -83,85 +80,12 @@ const linking = {
   },
 };
 
-// Material icon name per tab.
-const TAB_ICONS = {
-  Home: 'home',
-  Paths: 'alt-route',
-  Stats: 'bar-chart',
-  Profile: 'person',
-};
-
-// Filled variants for active state (visual hint).
-const TAB_ICONS_FILLED = {
-  Home: 'home-filled',
-  Paths: 'alt-route',
-  Stats: 'bar-chart',
-  Profile: 'person',
-};
-
-function TabIcon({ name, focused, color }) {
-  const iconName = focused
-    ? TAB_ICONS_FILLED[name] || TAB_ICONS[name] || 'circle'
-    : TAB_ICONS[name] || 'circle';
-  return <MaterialIcons name={iconName} size={24} color={color} />;
-}
-
-function MainTabs() {
-  const { t } = useTranslation();
-  return (
-    <Tab.Navigator
-      screenOptions={({ route }) => ({
-        headerShown: false,
-        tabBarStyle: {
-          backgroundColor: LT.surface,
-          borderTopWidth: 1,
-          borderTopColor: LT.outlineVariant,
-          height: 78,
-          paddingBottom: 12,
-          paddingTop: 8,
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: -4 },
-          shadowOpacity: 0.04,
-          shadowRadius: 8,
-          elevation: 4,
-        },
-        tabBarActiveTintColor: LT.primaryContainer,
-        tabBarInactiveTintColor: LT.onSurfaceVariant,
-        tabBarLabelStyle: {
-          fontSize: 10,
-          fontWeight: '900',
-          letterSpacing: 1.5,
-          textTransform: 'uppercase',
-          marginTop: 2,
-        },
-        tabBarIcon: ({ focused, color }) => (
-          <TabIcon name={route.name} focused={focused} color={color} />
-        ),
-      })}
-    >
-      <Tab.Screen
-        name="Home"
-        component={HomeScreen}
-        options={{ title: t('nav.home', 'Home') }}
-      />
-      <Tab.Screen
-        name="Paths"
-        component={PathScreen}
-        options={{ title: t('nav.paths', 'Paths') }}
-      />
-      <Tab.Screen
-        name="Stats"
-        component={InsightsScreen}
-        options={{ title: t('nav.stats', 'Stats') }}
-      />
-      <Tab.Screen
-        name="Profile"
-        component={ProfileScreen}
-        options={{ title: t('nav.profile', 'Profile') }}
-      />
-    </Tab.Navigator>
-  );
-}
+const MainTabs = createMainTabs({
+  Home: HomeScreen,
+  Paths: PathScreen,
+  Stats: InsightsScreen,
+  Profile: ProfileScreen,
+});
 
 function AuthLoading() {
   return (

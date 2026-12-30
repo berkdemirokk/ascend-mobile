@@ -118,7 +118,7 @@ export default function PathScreen({ navigation }) {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
       <StatusBar barStyle="dark-content" backgroundColor={LT.background} />
 
       <LightTopAppBar
@@ -144,7 +144,7 @@ export default function PathScreen({ navigation }) {
       >
         {/* Page Header */}
         <View style={styles.pageHeader}>
-          <Text style={styles.pageTitle}>
+          <Text accessibilityRole="header" style={styles.pageTitle}>
             {t(
               `paths.${activePath.id}.title`,
               t('path.developmentStages', 'Gelişim Aşamaları'),
@@ -377,10 +377,7 @@ function LessonCard({ lesson, state, compact, onPress }) {
   const i18nKeyTitle = `lessons.${lesson.pathId}.${lesson.order}.title`;
   const i18nKeySummary = `lessons.${lesson.pathId}.${lesson.order}.summary`;
   const fallbackTitle = `${t('path.lessonLabel', 'Ders')} ${lesson.order}`;
-  const fallbackSummary = t(
-    'path.lessonGenericSummary',
-    'Disiplin yolunda bir adım daha. Tap to start.',
-  );
+  const summary = t(i18nKeySummary, '');
 
   const statusLabel = isActive ? t('path.activeStage', 'Aktif ders')
     : isCompleted ? t('path.completed', 'Tamamlandı')
@@ -415,15 +412,14 @@ function LessonCard({ lesson, state, compact, onPress }) {
             >
               {title}
             </Text>
-            <Text
-              style={[
-                styles.cardDescription,
-                (isLocked || isPremium) && styles.cardDescriptionMuted,
-              ]}
-              numberOfLines={compact ? undefined : 3}
-            >
-              {t(i18nKeySummary, fallbackSummary)}
-            </Text>
+            {summary ? (
+              <Text
+                style={[styles.cardDescription, (isLocked || isPremium) && styles.cardDescriptionMuted]}
+                numberOfLines={compact ? undefined : 3}
+              >
+                {summary}
+              </Text>
+            ) : null}
           </View>
 
           {/* Right-side icon */}
@@ -491,14 +487,14 @@ const styles = StyleSheet.create({
   // Page header
   pageHeader: {
     paddingHorizontal: LT_SPACING.containerMargin,
-    paddingTop: 28,
-    paddingBottom: 18,
+    paddingTop: 18,
+    paddingBottom: 10,
   },
   pageTitle: {
-    fontSize: 32,
-    fontWeight: '900',
+    fontSize: 28,
+    fontWeight: '700',
     letterSpacing: 0,
-    lineHeight: 38,
+    lineHeight: 34,
     color: LT.onSurface,
     marginBottom: 6,
   },
@@ -631,8 +627,8 @@ const styles = StyleSheet.create({
 
   nextLessonPanel: {
     marginHorizontal: LT_SPACING.containerMargin,
-    marginTop: 14,
-    marginBottom: 12,
+    marginTop: 8,
+    marginBottom: 8,
     padding: 16,
     backgroundColor: DISCIPLINE.ink,
     borderRadius: DISCIPLINE.radius,
@@ -641,7 +637,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   nextLessonEyebrow: { fontSize: 12, fontWeight: '800', color: DISCIPLINE.progress, letterSpacing: 0.6 },
-  nextLessonTitle: { fontSize: 25, fontWeight: '800', color: DISCIPLINE.onInk },
+  nextLessonTitle: { fontSize: 21, lineHeight: 27, fontWeight: '700', color: DISCIPLINE.onInk },
   nextLessonButton: {
     minHeight: 52, padding: 12, gap: 8, borderRadius: LT_RADIUS.lg,
     backgroundColor: LT.primary, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
@@ -650,7 +646,7 @@ const styles = StyleSheet.create({
   allLessonsLabel: { marginHorizontal: LT_SPACING.containerMargin, marginTop: 12, fontSize: 13, fontWeight: '800', color: LT.onSurfaceVariant },
 
   // Quiet chronological rows; reserve the red accent for the active lesson.
-  card: { backgroundColor: LT.surfaceContainerLowest, borderBottomWidth: 1, borderBottomColor: DISCIPLINE.line, paddingHorizontal: 14, paddingVertical: 16 },
+  card: { backgroundColor: LT.surfaceContainerLowest, borderBottomWidth: 1, borderBottomColor: DISCIPLINE.line, paddingHorizontal: 14, paddingVertical: 12 },
   cardActive: { borderLeftWidth: 3, borderLeftColor: DISCIPLINE.action, backgroundColor: '#FFFDF7' },
   cardCompleted: { backgroundColor: LT.surfaceContainerLowest },
   cardLocked: { backgroundColor: LT.surfaceContainerLowest },
@@ -679,7 +675,7 @@ const styles = StyleSheet.create({
   },
   cardStatusMuted: { color: LT.onSurfaceVariant, letterSpacing: 0 },
   cardTitle: {
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: '700',
     lineHeight: 25,
     letterSpacing: 0,

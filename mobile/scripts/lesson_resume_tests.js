@@ -161,7 +161,7 @@ async function completionWriteFailure() {
   asyncStorageMock.setItem = async () => { throw new Error('Disk full'); };
   await next();
   h.sync();
-  assert(!find(h.render(), 'ConfettiBurst'), 'A lesson must not celebrate when its local completion write fails');
+  assert(!elements(h.render()).some(node => node.props.accessibilityViewIsModal), 'A lesson must not celebrate when its local completion write fails');
   assert.equal(h.completions.length, 0, 'Failed completion is not acknowledged');
   assert.equal(h.state.totalXP, 0);
   assert.equal(disk.get(STORAGE_KEYS.USER_STATE), prev);
@@ -170,7 +170,7 @@ async function completionWriteFailure() {
   await next();
   h.sync();
   assert.equal(h.completions.length, 1);
-  assert(find(h.render(), 'ConfettiBurst'));
+  assert(elements(h.render()).some(node => node.props.accessibilityViewIsModal));
   close();
   const reopened = await open(disk);
   assert.deepEqual(reopened.state.pathProgress.focus.completed, ['focus-1']);
@@ -203,7 +203,7 @@ async function completionBeforeAck() {
   await settle();
   h.state.flushSaveNow();
   assert.equal(writes, 1, 'Double tap and background flush must not write stale state during completion');
-  assert(!find(h.render(), 'ConfettiBurst'), 'Do not acknowledge until the write callback resolves');
+  assert(!elements(h.render()).some(node => node.props.accessibilityViewIsModal), 'Do not acknowledge until the write callback resolves');
   assert.equal(h.completions.length, 0);
   close();
   const reopened = await open(disk);

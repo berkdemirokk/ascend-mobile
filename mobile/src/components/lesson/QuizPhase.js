@@ -7,8 +7,6 @@ import { LT, LT_RADII, LT_SPACING, DISCIPLINE } from '../../config/lightTheme';
 
 export function QuizPhase({
   currentQuestion,
-  quizIndex,
-  quizLength,
   selectedAnswer,
   pendingAnswer = null,
   revealed,
@@ -37,13 +35,8 @@ export function QuizPhase({
   };
 
   return (
-    <ScrollView ref={scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-      <View style={styles.stepChip}>
-        <Text style={styles.stepChipText}>
-          {t('lesson.quiz', 'QUIZ')} — {quizIndex + 1}/{quizLength}
-        </Text>
-      </View>
-      <Text accessibilityRole="header" style={[styles.title, { marginTop: 16 }]}>{currentQuestion.q}</Text>
+    <ScrollView ref={scroll} contentContainerStyle={[styles.content, !revealed && styles.centered]} showsVerticalScrollIndicator={false}>
+      <Text accessibilityRole="header" style={styles.title}>{currentQuestion.q}</Text>
       <Text style={styles.questionSubtitle}>
         {t('lesson.quizHint', 'Doğru olduğunu düşündüğün cevabı seç.')}
       </Text>
@@ -188,30 +181,14 @@ export function QuizPhase({
 const styles = StyleSheet.create({
   content: {
     paddingHorizontal: LT_SPACING.containerMargin,
+    width: '100%', maxWidth: 600, alignSelf: 'center',
     paddingTop: 16,
     paddingBottom: 24,
   },
-  stepChip: {
-    alignSelf: 'flex-start',
-    backgroundColor: DISCIPLINE.ink,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: LT_RADII.pill,
-  },
-  stepChipText: {
-    fontSize: 11,
-    fontWeight: '900',
-    letterSpacing: 1.5,
-    color: DISCIPLINE.onInk,
-  },
-  title: {
-    fontSize: 27,
-    fontWeight: '800',
-    color: DISCIPLINE.ink,
-    lineHeight: 34,
-  },
+  centered: { flexGrow: 1, justifyContent: 'center' },
+  title: { fontSize: 24, fontWeight: '700', color: DISCIPLINE.ink, lineHeight: 30 },
   questionSubtitle: {
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: '500',
     color: LT.onSurfaceVariant,
     marginTop: 6,
@@ -225,18 +202,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: LT.surfaceContainerLowest,
     borderRadius: LT_RADII.lg,
-    padding: 14,
-    borderWidth: 1.5,
+    padding: 12,
+    borderWidth: 1,
     borderColor: DISCIPLINE.line,
-    minHeight: 58,
+    minHeight: 52,
   },
   optionCardSelected: {
     borderColor: LT.primaryContainer,
     backgroundColor: LT.surfaceContainerLowest,
   },
   optionLetterBox: {
-    width: 32,
-    height: 32,
+    minWidth: 30,
+    minHeight: 30,
+    padding: 4,
     borderRadius: LT_RADII.sm,
     backgroundColor: LT.surfaceContainerHigh,
     alignItems: 'center',

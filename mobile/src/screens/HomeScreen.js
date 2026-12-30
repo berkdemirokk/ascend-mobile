@@ -433,7 +433,7 @@ export default function HomeScreen({ navigation }) {
   // reveal feels like content snapping in, not screen rebuilding.
   if (!_loaded) {
     return (
-      <SafeAreaView style={styles.safeArea}>
+      <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
         <View style={{ paddingHorizontal: 20, paddingTop: 16 }}>
           {/* Greeting block */}
           <Skeleton width={120} height={14} style={{ marginBottom: 8 }} />
@@ -466,7 +466,7 @@ export default function HomeScreen({ navigation }) {
   }
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
       <StatusBar barStyle="dark-content" backgroundColor={LT.background} />
 
       <LightTopAppBar
@@ -533,7 +533,7 @@ export default function HomeScreen({ navigation }) {
               </View>
             </View>
 
-            <Text style={styles.ctaTitle}>
+            <Text accessibilityRole="header" style={styles.ctaTitle}>
               {todayCompleted
                 ? t('home.todayDoneTitle', 'Bugünün sözü tutuldu')
                 : currentLesson
@@ -1222,8 +1222,8 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   greetingName: {
-    fontSize: 32,
-    fontWeight: '900',
+    fontSize: 28,
+    fontWeight: '700',
     letterSpacing: 0,
     color: LT.onSurface,
     marginBottom: 6,
@@ -1522,7 +1522,7 @@ const styles = StyleSheet.create({
     borderColor: DISCIPLINE.ink,
   },
   ctaCardDone: { borderColor: DISCIPLINE.progress },
-  lessonBody: { padding: 20 },
+  lessonBody: { padding: 16 },
   ctaCardHeader: {
     flexWrap: 'wrap',
     gap: 8,
@@ -1535,14 +1535,14 @@ const styles = StyleSheet.create({
   ctaPathBadge: { flexDirection: 'row', alignItems: 'center', gap: 5, maxWidth: '100%' },
   ctaPathBadgeText: { flexShrink: 1, fontSize: 13, fontWeight: '600', color: DISCIPLINE.onInkMuted },
   ctaTitle: {
-    fontSize: 28,
-    fontWeight: '800',
-    letterSpacing: -0.7,
+    fontSize: 24,
+    fontWeight: '700',
+    letterSpacing: -0.35,
     color: DISCIPLINE.onInk,
-    lineHeight: 34,
+    lineHeight: 30,
     marginBottom: 8,
   },
-  ctaDescription: { fontSize: 16, color: DISCIPLINE.onInkMuted, lineHeight: 24, marginBottom: 20 },
+  ctaDescription: { fontSize: 16, color: DISCIPLINE.onInkMuted, lineHeight: 24, marginBottom: 16 },
   missionSteps: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, marginTop: 16 },
   missionStep: { flexDirection: 'row', alignItems: 'center', gap: 5, maxWidth: '100%' },
   missionStepText: { flexShrink: 1, fontSize: 13, fontWeight: '500', color: DISCIPLINE.onInkMuted },

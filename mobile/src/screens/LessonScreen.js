@@ -254,8 +254,7 @@ export default function LessonScreen({ navigation, route }) {
   };
 
   const celebrationScale = useRef(new Animated.Value(0)).current;
-  const xpY = useRef(new Animated.Value(0)).current;
-  const stepProgress = useRef(new Animated.Value(0.33)).current;
+  const stepProgress = useRef(new Animated.Value(0)).current;
 
   // Auto-clear the momentum toast after the celebration has had time
   // to surface it. Without this, navigating back to a previously-
@@ -303,12 +302,11 @@ export default function LessonScreen({ navigation, route }) {
     setMirrorQuote(null);
     setRecording(false);
     setRecordingUri(null);
-    // Reset celebration scale + xpY refs so the next lesson's
+    // Reset celebration scale so the next lesson's
     // celebration animation starts from its base instead of the prior
     // lesson's end state.
     try {
       celebrationScale.setValue(0);
-      xpY.setValue(0);
     } catch {}
     // Reset the post-lesson run guard so next lesson can fire it once.
     postLessonFlowRanRef.current = false;
@@ -367,21 +365,6 @@ export default function LessonScreen({ navigation, route }) {
     const subscription = AccessibilityInfo.addEventListener?.('reduceMotionChanged', setReduceMotion);
     return () => { active = false; subscription?.remove(); };
   }, []);
-  useEffect(() => {
-    let target = quiz.length > 0 ? 1 / 3 : 1 / 2;
-    if (step === STEP.QUIZ) target = 0.66;
-    else if (step === STEP.COMMIT) target = 1.0;
-    if (reduceMotion) { stepProgress.setValue(target); return; }
-    const animation = Animated.timing(stepProgress, {
-      toValue: target,
-      duration: 350,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: false,
-    });
-    animation.start();
-    return () => animation.stop();
-  }, [step, stepProgress, quiz.length, reduceMotion]);
-
   // NOTE: All hooks below MUST run unconditionally on every render —
   // React's Rules of Hooks. The early `if (!path || !lesson) return`
   // guard used to live HERE (between hooks) which caused a
@@ -444,6 +427,29 @@ export default function LessonScreen({ navigation, route }) {
   const [teachingPageIdx, setTeachingPageIdx] = useState(0);
   const isLastTeachingPage =
     teachingPageIdx >= Math.max(0, teachingPages.length - 1);
+
+  // One unit per page, question and final commitment. The visible counter,
+  // VoiceOver value and animated fill all use the same measure.
+  const pageCount = Math.max(1, teachingPages.length);
+  const totalSteps = pageCount + quiz.length + 1;
+  const currentStep = step === STEP.COMMIT ? totalSteps
+    : step === STEP.QUIZ ? pageCount + quizIndex + 1
+      : Math.min(pageCount, teachingPageIdx + 1);
+  const progressFraction = currentStep / totalSteps;
+  useEffect(() => {
+    if (reduceMotion) {
+      stepProgress.setValue(progressFraction);
+      return;
+    }
+    const animation = Animated.timing(stepProgress, {
+      toValue: progressFraction,
+      duration: 220,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: false,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [progressFraction, stepProgress, reduceMotion]);
 
   // ── Error early-return AFTER all hooks have run ──
   if (!path || !lesson) {
@@ -633,20 +639,16 @@ export default function LessonScreen({ navigation, route }) {
 
     setShowCelebration(true);
 
-    Animated.sequence([
+    if (reduceMotion) {
+      celebrationScale.setValue(1);
+    } else {
       Animated.spring(celebrationScale, {
         toValue: 1,
-        damping: 8,
+        damping: 12,
         stiffness: 180,
         useNativeDriver: true,
-      }),
-      Animated.timing(xpY, {
-        toValue: -60,
-        duration: 800,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-    ]).start();
+      }).start();
+    }
 
     // Show milestone modal if this completion crossed a streak milestone.
     // 1.8s lag means the user might have navigated away — safeSet skips
@@ -822,6 +824,7 @@ export default function LessonScreen({ navigation, route }) {
     navigation.goBack();
   };
 
+  const phaseLabel = step === STEP.TEACHING ? t('lesson.teaching', 'Öğretim') : step === STEP.QUIZ ? t('lesson.quiz', 'Quiz') : t('lesson.action', 'Bugün yap');
   const renderTopBar = () => (
     <View style={styles.topBar}>
       <TouchableOpacity
@@ -834,14 +837,18 @@ export default function LessonScreen({ navigation, route }) {
         <MaterialIcons name="close" size={22} color={LT.onSurfaceVariant} />
       </TouchableOpacity>
       <View
+        accessible
         accessibilityRole="progressbar"
-        accessibilityLabel={t('lesson.phaseProgress', 'Ders ilerlemesi')}
-        accessibilityValue={{ min: 0, max: hasQuiz ? 3 : 2, now: step === STEP.TEACHING ? 1 : step === STEP.QUIZ ? 2 : hasQuiz ? 3 : 2 }}
+        accessibilityLabel={[t('lesson.phaseProgress', 'Ders ilerlemesi'), phaseLabel].join(', ')}
+        accessibilityValue={{ min: 0, max: totalSteps, now: currentStep }}
         style={styles.progressColumn}
       >
-        <Text style={styles.progressLabel}>
-          {step === STEP.TEACHING ? t('lesson.teaching', 'Öğretim') : step === STEP.QUIZ ? t('lesson.quiz', 'Quiz') : t('lesson.action', 'Bugün yap')}
-        </Text>
+        <View style={styles.progressCaption}>
+          <Text style={styles.progressLabel}>
+            {phaseLabel}
+          </Text>
+          <Text style={styles.progressCount}>{currentStep} / {totalSteps}</Text>
+        </View>
         <View style={styles.progressTrack}>
         <Animated.View
           style={[
@@ -855,7 +862,7 @@ export default function LessonScreen({ navigation, route }) {
           ]}
         >
           <LinearGradient
-            colors={[LT.primaryContainer, LT.primaryContainer]}
+            colors={[LT.primary, LT.primary]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 0 }}
             style={styles.progressFill}
@@ -874,6 +881,7 @@ export default function LessonScreen({ navigation, route }) {
 
   const renderTeaching = () => (
     <TeachingPhase
+      key={teachingPageIdx}
       teachingPages={teachingPages}
       teachingPageIdx={teachingPageIdx}
       teaching={teaching}
@@ -930,9 +938,9 @@ export default function LessonScreen({ navigation, route }) {
         : t('lesson.gotIt', 'Anladım');
       return (
         <View testID="lesson-bottom-actions" style={styles.bottomCTAWrap}>
-          <TouchableOpacity onPress={handleTeachingNext} activeOpacity={0.9} style={styles.ctaShadow}>
+          <TouchableOpacity onPress={handleTeachingNext} activeOpacity={0.9} style={styles.ctaSurface}>
             <LinearGradient
-              colors={[LT.primaryContainer, LT.primaryContainer]}
+              colors={[LT.primary, LT.primary]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={styles.ctaButton}
@@ -954,10 +962,10 @@ export default function LessonScreen({ navigation, route }) {
             disabled={!revealed}
             accessibilityState={{ busy: pendingAnswer !== null }}
             activeOpacity={0.9}
-            style={styles.ctaShadow}
+            style={styles.ctaSurface}
           >
             <LinearGradient
-              colors={revealed ? [LT.primaryContainer, LT.primaryContainer] : [LT.surfaceContainerHigh, LT.surfaceContainerHigh]}
+              colors={revealed ? [LT.primary, LT.primary] : [LT.surfaceContainerHigh, LT.surfaceContainerHigh]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={styles.ctaButton}
@@ -980,17 +988,18 @@ export default function LessonScreen({ navigation, route }) {
       <View testID="lesson-bottom-actions" style={styles.bottomCTAWrap}>
         <TouchableOpacity
           onPress={handleComplete}
+          accessibilityLabel={completing ? t('lesson.savingLesson') : alreadyCompleted ? t('lesson.completed') : t('lesson.completeLesson')}
           disabled={!canComplete}
           accessibilityState={{ busy: completing }}
           activeOpacity={0.9}
-          style={styles.ctaShadow}
+          style={styles.ctaSurface}
         >
           <LinearGradient
             colors={
               alreadyCompleted
                 ? ['#10B981', '#059669']
                 : canComplete
-                  ? [LT.primaryContainer, LT.primaryContainer]
+                  ? [LT.primary, LT.primary]
                   : [LT.surfaceContainerHigh, LT.surfaceContainerHigh]
             }
             start={{ x: 0, y: 0 }}
@@ -1089,7 +1098,7 @@ export default function LessonScreen({ navigation, route }) {
                 particle pure-native animation is cheap even on older
                 devices. Closes the audit's 'celebration moment is
                 visually flat' finding. */}
-            <ConfettiBurst trigger={lessonId} />
+            {!reduceMotion && <ConfettiBurst trigger={lessonId} />}
 
             <ScrollView contentContainerStyle={{ flexGrow: 1 }}>
               {/* Top bar with title */}
@@ -1104,7 +1113,7 @@ export default function LessonScreen({ navigation, route }) {
               {/* Centered content */}
               <View style={styles.celebrationCenter}>
                 <View style={styles.celebrationEmojiWrap} pointerEvents="none">
-                  <Animated.Text
+                  <Animated.Text accessible={false} maxFontSizeMultiplier={1.2}
                     style={[
                       styles.celebrationEmoji,
                       { transform: [{ scale: celebrationScale }] },
@@ -1112,16 +1121,10 @@ export default function LessonScreen({ navigation, route }) {
                   >
                     🔥
                   </Animated.Text>
-                  <View style={styles.celebrationRing} />
                 </View>
-                <Animated.Text
-                  style={[
-                    styles.celebrationXP,
-                    { transform: [{ translateY: xpY }] },
-                  ]}
-                >
+                <Text style={styles.celebrationXP}>
                   +{_lessonReward?.totalXp ?? (15 + correctCount * 5)} XP
-                </Animated.Text>
+                </Text>
                 <Text style={styles.celebrationHeading}>
                   {t('lesson.greatWork', 'Harika iş!')}
                 </Text>
@@ -1134,7 +1137,7 @@ export default function LessonScreen({ navigation, route }) {
                 {/* Quiz score chip */}
                 {quiz.length > 0 && (
                   <View style={styles.celebrationStatPill}>
-                    <MaterialIcons name="quiz" size={14} color="#10B981" />
+                    <MaterialIcons name="quiz" size={16} color="#075F36" />
                     <Text style={styles.celebrationStatText}>
                       {correctCount}/{quiz.length} {t('lesson.correct', 'doğru')}
                     </Text>
@@ -1149,7 +1152,7 @@ export default function LessonScreen({ navigation, route }) {
                     next lesson too. Visible for ~5s then auto-cleared. */}
                 {_momentumToast ? (
                   <View style={styles.momentumBadge}>
-                    <MaterialIcons name="bolt" size={16} color="#FDE047" />
+                    <MaterialIcons name="bolt" size={16} color="#854D0E" />
                     <Text style={styles.momentumBadgeText}>
                       {t(
                         'lesson.momentumChain',
@@ -1257,10 +1260,10 @@ export default function LessonScreen({ navigation, route }) {
                 <TouchableOpacity
                   onPress={handleNextLesson}
                   activeOpacity={0.9}
-                  style={styles.celebrationPrimaryShadow}
+                  style={styles.celebrationPrimarySurface}
                 >
                   <LinearGradient
-                    colors={[LT.primaryContainer, LT.primaryContainer]}
+                    colors={[LT.primary, LT.primary]}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 0 }}
                     style={styles.celebrationPrimaryBtn}
@@ -1317,19 +1320,16 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
   progressColumn: { flex: 1, minWidth: 0, gap: 5 },
-  progressLabel: { color: DISCIPLINE.ink, fontSize: 14, fontWeight: '700' },
+  progressCaption: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 4 },
+  progressCount: { color: DISCIPLINE.muted, fontVariant: ['tabular-nums'], fontSize: 13 },
+  progressLabel: { color: DISCIPLINE.ink, fontSize: 14, fontWeight: '600', flexShrink: 1 },
   progressTrack: {
-    height: 8,
+    height: 5,
     backgroundColor: LT.surfaceContainerHigh,
     borderRadius: 4, overflow: 'hidden',
   },
   progressFillWrap: { height: '100%', borderRadius: 4 },
-  progressFill: {
-    flex: 1, borderRadius: 4,
-    shadowColor: LT.primaryContainer,
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.5, shadowRadius: 8,
-  },
+  progressFill: { flex: 1, borderRadius: 4 },
   heartsBadge: {
     flexDirection: 'row', alignItems: 'center',
     backgroundColor: LT.surfaceContainerLowest, borderRadius: 999,
@@ -1337,11 +1337,6 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: LT.outlineVariant, gap: 4,
   },
   heartsText: { color: LT.primaryContainer, fontSize: 13, fontWeight: '800' },
-  // Multi-page teaching: header row with per-page label + counter.
-  // Thin progress bar across the top of the card stack — keeps the
-  // user oriented (they know how many pages remain).
-  // Back link to re-read a previous teaching page. Subtle —
-  // the dominant flow is forward.
   // Cliffhanger — small teaser card on the celebration screen showing
   // tomorrow's lesson title. Drives curiosity-gap return: "what does
   // that mean?" → user opens the app tomorrow to find out.
@@ -1457,25 +1452,18 @@ const styles = StyleSheet.create({
 
   bottomCTAWrap: {
     flexShrink: 0,
-    paddingHorizontal: 20, paddingBottom: 16, paddingTop: 12,
-    backgroundColor: LT.background,
-    borderTopWidth: 1, borderTopColor: LT.outlineVariant,
+    paddingHorizontal: 20, paddingBottom: 8, paddingTop: 12,
+    backgroundColor: DISCIPLINE.paper,
   },
-  ctaShadow: {
-    borderRadius: 18,
-    shadowColor: LT.primaryContainer,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.4, shadowRadius: 20,
-    elevation: 8,
-  },
+  ctaSurface: { borderRadius: 14, overflow: 'hidden' },
   ctaButton: {
     flexDirection: 'row',
     alignItems: 'center', justifyContent: 'center',
-    minHeight: 52, paddingVertical: 16, paddingHorizontal: 16, borderRadius: 18, gap: 8,
+    minHeight: 52, paddingVertical: 16, paddingHorizontal: 16, borderRadius: 14, gap: 8,
   },
   ctaText: {
     color: LT.onPrimary,
-    fontSize: 16, fontWeight: '800', flexShrink: 1, textAlign: 'center',
+    fontSize: 17, fontWeight: '600', flexShrink: 1, textAlign: 'center',
   },
   ctaHint: {
     color: LT.onSurfaceVariant, fontSize: 12, fontWeight: '600',
@@ -1517,35 +1505,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  celebrationEmoji: {
-    fontSize: 120,
-    textShadowColor: 'rgba(245, 158, 11, 0.5)',
-    textShadowOffset: { width: 0, height: 0 },
-    textShadowRadius: 25,
-  },
-  celebrationRing: {
-    position: 'absolute',
-    width: 180, height: 180,
-    borderRadius: 90,
-    borderWidth: 1,
-    borderColor: 'rgba(227, 18, 18, 0.2)',
-  },
+  celebrationEmoji: { fontSize: 64 },
   celebrationXP: {
-    color: '#B45309',
-    fontSize: 36,
-    fontWeight: '900',
-    letterSpacing: 0,
-    textShadowColor: 'rgba(253, 224, 71, 0.5)',
-    textShadowOffset: { width: 0, height: 0 },
-    textShadowRadius: 20,
-    marginBottom: 8,
+    color: DISCIPLINE.ink, textAlign: 'center',
+    fontSize: 28, fontWeight: '700', marginBottom: 8,
   },
   celebrationHeading: {
-    color: LT.onSurface,
-    fontSize: 24,
-    fontWeight: '900',
-    marginBottom: 8,
-    letterSpacing: 0,
+    color: LT.onSurface, textAlign: 'center',
+    fontSize: 22, fontWeight: '700', marginBottom: 8,
   },
   celebrationSubtitle: {
     color: LT.onSurfaceVariant,
@@ -1583,37 +1550,25 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   momentumBadgeText: {
-    color: '#FDE047',
-    fontSize: 12,
-    fontWeight: '900',
-    letterSpacing: 0.8,
+    flexShrink: 1, color: '#854D0E', fontSize: 14, fontWeight: '700',
   },
   celebrationStatText: {
-    color: '#10B981',
-    fontSize: 12,
-    fontWeight: '800',
-    letterSpacing: 0.4,
+    flexShrink: 1, color: '#075F36', fontSize: 15, fontWeight: '600',
   },
   celebrationCTAs: {
     paddingHorizontal: 20,
     paddingBottom: 32,
     gap: 10,
   },
-  celebrationPrimaryShadow: {
-    borderRadius: 18,
-    shadowColor: LT.primaryContainer,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.4,
-    shadowRadius: 16,
-    elevation: 8,
-  },
+  celebrationPrimarySurface: { borderRadius: 14, overflow: 'hidden' },
   celebrationPrimaryBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    paddingVertical: 18,
-    borderRadius: 18,
+    paddingVertical: 14,
+    minHeight: 52,
+    borderRadius: 14,
   },
   celebrationPrimaryText: {
     flexShrink: 1,

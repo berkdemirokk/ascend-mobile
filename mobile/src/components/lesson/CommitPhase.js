@@ -27,12 +27,6 @@ export function CommitPhase({
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
     >
-      <View style={styles.stepChipTertiary}>
-        <Text style={styles.stepChipTertiaryText}>
-          {t('lesson.action', 'BUGÜN YAP')}
-        </Text>
-      </View>
-
       <Text accessibilityRole="header" style={styles.practiceTitle}>{t('lesson.practiceTitle', 'Öğrendiğini uygula')}</Text>
       <TouchableOpacity
         style={[
@@ -42,6 +36,8 @@ export function CommitPhase({
         onPress={() => !alreadyCompleted && setActionDone(!actionDone)}
         activeOpacity={alreadyCompleted ? 1 : 0.8}
         accessibilityRole="checkbox"
+        accessibilityLabel={action}
+        disabled={alreadyCompleted}
         accessibilityState={{ checked: actionDone || alreadyCompleted }}
       >
         <View
@@ -142,21 +138,7 @@ const styles = StyleSheet.create({
     paddingTop: 16,
     paddingBottom: 24,
   },
-  stepChipTertiary: {
-    alignSelf: 'flex-start',
-    backgroundColor: DISCIPLINE.ink,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: LT_RADII.pill,
-    marginBottom: 16,
-  },
-  stepChipTertiaryText: {
-    fontSize: 11,
-    fontWeight: '900',
-    letterSpacing: 1.5,
-    color: DISCIPLINE.onInk,
-  },
-  practiceTitle: { fontSize: 30, lineHeight: 38, fontWeight: '800', color: DISCIPLINE.ink, marginBottom: 16 },
+  practiceTitle: { fontSize: 24, lineHeight: 30, fontWeight: '700', color: DISCIPLINE.ink, marginBottom: 16 },
   actionCard: {
     flexDirection: 'row',
     alignItems: 'center',
