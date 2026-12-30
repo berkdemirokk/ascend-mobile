@@ -2,28 +2,28 @@
   "paths": {
     "dopamine-detox": {
       "title": "Dopamine Detox",
-      "subtitle": "Break digital addiction in 30 days",
-      "description": "Step out of phones, social media, and fast dopamine. Reset your brain."
+      "subtitle": "Manage the urge to scroll, step by step",
+      "description": "You do not have to give up your phone. Decide again when and why you open it."
     },
     "silent-morning": {
       "title": "Silent Morning",
       "subtitle": "Take back the first hour of your day",
-      "description": "Wake early. Don't open your phone. Live the first hour in silence."
+      "description": "Start with a calm plan made the night before, rather than battling the alarm."
     },
     "mind-discipline": {
       "title": "Mind Discipline",
-      "subtitle": "28 days to deep focus mastery",
-      "description": "Single focus. Distraction-free work. Build your deep work muscle."
+      "subtitle": "Finish one thing without getting sidetracked",
+      "description": "Reduce distractions and finish concrete tasks in short focus blocks."
     },
     "body-discipline": {
       "title": "Body Discipline",
-      "subtitle": "30 days to reclaim your body",
-      "description": "Movement, food, cold shower. Hardness for your body."
+      "subtitle": "Build up your energy with small steps",
+      "description": "Skip punishing starts. Build repeatable steps for walking, sleep, and nutrition."
     },
     "money-discipline": {
       "title": "Money Discipline",
-      "subtitle": "21 days to financial hardness",
-      "description": "Stop wasteful spending. Build a budget. Form saving habits."
+      "subtitle": "See where your money really goes",
+      "description": "Spot recurring payments, slow down impulse spending, and make your decisions visible."
     }
   },
   "lessons": {
