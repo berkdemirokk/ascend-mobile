@@ -1,22 +1,26 @@
-name: Ascend design fixture - unsigned iPhone simulator
+name: Ascend recovery - bilingual semantic native fixture
 on:
   push:
-    branches: ['qa/experience-dec30']
+    branches: ['qa/experience-recovery-dec30']
     paths: ['.github/workflows/ascend-experience-simulator.yml']
 permissions:
   contents: read
 concurrency:
-  group: ascend-experience-dec30-only
+  group: ascend-experience-recovery-dec30-only
   cancel-in-progress: false
 jobs:
   render:
-    if: github.ref == 'refs/heads/qa/experience-dec30'
+    if: github.repository == 'berkdemirokk/ascend-mobile' && github.ref == 'refs/heads/qa/experience-recovery-dec30'
     runs-on: macos-latest
     timeout-minutes: 90
     env:
-      SOURCE_SHA: f81785a536e018438583206ae826e520efa145f4
+      SOURCE_SHA: 9f9ebf788e26410ea161162eda7fcef883d689b2
       EXPO_NO_TELEMETRY: '1'
       EXPO_OFFLINE: '1'
+      EXPO_NO_DOTENV: '1'
+      CI: '1'
+      MAESTRO_DRIVER_STARTUP_TIMEOUT: '600000'
+      MAESTRO_CLI_NO_ANALYTICS: '1'
     steps:
       - name: Checkout QA harness only
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -26,12 +30,22 @@ jobs:
       - name: Checkout exact design source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: f81785a536e018438583206ae826e520efa145f4
+          ref: 9f9ebf788e26410ea161162eda7fcef883d689b2
           path: candidate
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
           node-version: '22'
+      - name: Validate unmodified candidate static and runtime suites
+        working-directory: candidate/mobile
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          test -z "$(git status --porcelain)"
+          mkdir -p "$RUNNER_TEMP/ascend-fixture"
+          npm ci --no-audit --no-fund
+          npm run quality:static | tee "$RUNNER_TEMP/ascend-fixture/source-static.txt"
+          npm run quality:runtime | tee "$RUNNER_TEMP/ascend-fixture/source-runtime.txt"
       - name: Verify and create offline-only simulator fixture
         run: |
           set -euo pipefail
@@ -49,7 +63,6 @@ jobs:
         working-directory: candidate/mobile
         run: |
           set -euo pipefail
-          npm ci
           npx --no-install expo-modules-autolinking react-native-config --platform ios --json > "$RUNNER_TEMP/ascend-autolink-check.json"
           node ../../qa-harness/qa/ascend-experience/verify-fixture.js . "$RUNNER_TEMP/ascend-autolink-check.json" | tee "$RUNNER_TEMP/ascend-fixture/offline-audit.txt"
           npx --no-install expo prebuild --platform ios --no-install --non-interactive
@@ -66,45 +79,106 @@ jobs:
           xcodebuild -workspace "$workspace" -scheme "$scheme" -configuration Release -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/ascend-derived" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build \
             2>&1 | tee "$RUNNER_TEMP/ascend-fixture/build.log"
-      - name: Render real screen components with offline fixture data
+      - name: Install reviewed Maestro 2.14.0 fixture driver
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/maestro"
+          curl --fail --silent --show-error --location --retry 2 \
+            'https://github.com/mobile-dev-inc/Maestro/releases/download/cli-2.14.0/maestro.zip' \
+            -o "$RUNNER_TEMP/maestro.zip"
+          echo '8ec4d45b57d8fe1cabac5063fba93fe8badd1b0768a01918be2c192b28b96500  maestro.zip' > "$RUNNER_TEMP/maestro.sha256"
+          (cd "$RUNNER_TEMP" && shasum -a 256 -c maestro.sha256)
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP/maestro"
+          MAESTRO_BIN=$(find "$RUNNER_TEMP/maestro" -path '*/bin/maestro' -type f | head -1)
+          test -n "$MAESTRO_BIN"
+          chmod +x "$MAESTRO_BIN"
+          echo "$(dirname "$MAESTRO_BIN")" >> "$GITHUB_PATH"
+          java -version
+      - name: Install offline fixture on a fresh ephemeral iPhone
         run: |
           set -euo pipefail
           out="$RUNNER_TEMP/ascend-fixture"
-          device=$(xcrun simctl list devices available -j | ruby -rjson -e 'j=JSON.parse(STDIN.read); d=j["devices"].values.flatten.find { |x| x["name"].start_with?("iPhone") && x["isAvailable"] }; abort "No available iPhone simulator" unless d; puts d["udid"]')
-          echo "$device" > "$out/device.txt"
-          xcrun simctl boot "$device" || test "$(xcrun simctl list devices booted -j | ruby -rjson -e 'puts JSON.parse(STDIN.read)["devices"].values.flatten.any?{|v|v["udid"]==ARGV[0] && v["state"]=="Booted"}' "$device")" = true
+          TYPE=$(xcrun simctl list devicetypes | grep -o 'com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro-Max' | head -1 || true)
+          if [ -z "$TYPE" ]; then TYPE=$(xcrun simctl list devicetypes | grep -o 'com.apple.CoreSimulator.SimDeviceType.iPhone-16-Pro-Max' | head -1); fi
+          RUNTIME=$(xcrun simctl list runtimes available | grep -o 'com.apple.CoreSimulator.SimRuntime.iOS-[0-9-]*' | sort -V | tail -1)
+          test -n "$TYPE" && test -n "$RUNTIME"
+          device=$(xcrun simctl create "Ascend bilingual fixture" "$TYPE" "$RUNTIME")
+          echo "QA_DEVICE=$device" >> "$GITHUB_ENV"
+          printf 'device=%s\nruntime=%s\n' "$TYPE" "$RUNTIME" >> "$out/provenance.txt"
+          xcrun simctl boot "$device"
           xcrun simctl bootstatus "$device" -b
           xcrun simctl ui "$device" appearance light
-          xcrun simctl list devices booted > "$out/booted-devices.txt"
+          xcrun simctl status_bar "$device" override --time "9:41" --dataNetwork wifi \
+            --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 \
+            --batteryState charged --batteryLevel 100
           app=$(find "$RUNNER_TEMP/ascend-derived/Build/Products/Release-iphonesimulator" -maxdepth 1 -name '*.app' -print -quit)
           test -n "$app"
           bundle=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
           test "$bundle" = 'com.ascend.growth.qa'
           echo "$bundle" >> "$out/provenance.txt"
-          # Fail closed when excluded SDKs inadvertently remain in the generated Podfile lock.
           if grep -E 'Google-Mobile-Ads-SDK|PurchasesHybridCommon|RevenueCat' candidate/mobile/ios/Podfile.lock; then
             echo '::error::External advertising or purchase SDK present in QA simulator build'; exit 1
           fi
+          if [ -f "$app/Expo.plist" ]; then
+            test "$(/usr/libexec/PlistBuddy -c 'Print :EXUpdatesEnabled' "$app/Expo.plist")" = "false"
+            if /usr/libexec/PlistBuddy -c 'Print :EXUpdatesURL' "$app/Expo.plist" >/dev/null 2>&1; then
+              echo '::error::Unexpected Expo update URL'; exit 1
+            fi
+          fi
           xcrun simctl install "$device" "$app"
-          xcrun simctl launch "$device" "$bundle" | tee "$out/launch.txt"
-          sleep 12
+          maestro --version | tee -a "$out/provenance.txt"
+
+      - name: Assert native semantic state and capture both languages
+        id: flow
+        timeout-minutes: 30
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ascend-shots"
+          maestro --device "$QA_DEVICE" test \
+            --test-output-dir "$RUNNER_TEMP/ascend-shots" \
+            --debug-output "$RUNNER_TEMP/ascend-maestro-debug" \
+            qa-harness/qa/ascend-experience/native-flow.yaml < /dev/null
+      - name: Reject missing or duplicate screenshot evidence
+        id: evidence
+        if: always()
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/ascend-fixture"
+          mkdir -p "$out"
+          if [ -d "$RUNNER_TEMP/ascend-shots" ]; then
+            find "$RUNNER_TEMP/ascend-shots" -type f -name '*.png' | while read -r f; do
+              case "$(basename "$f")" in tr-home.png|tr-path.png|tr-lesson.png|tr-quiz.png|en-home.png|en-path.png|en-lesson.png|en-quiz.png) cp "$f" "$out/$(basename "$f")";; esac
+            done
+          fi
+          echo 'maestro_semantic_flow=${{ steps.flow.outcome }}' >> "$out/provenance.txt"
+          test '${{ steps.flow.outcome }}' = 'success'
           for lang in tr en; do
             for scene in home path lesson quiz; do
-              xcrun simctl openurl "$device" "ascend-qa://fixture/$scene/$lang"
-              sleep 5
-              xcrun simctl io "$device" screenshot "$out/${lang}-${scene}.png"
-              test -s "$out/${lang}-${scene}.png"
+              test -s "$out/$lang-$scene.png"
+              sips -g pixelWidth -g pixelHeight "$out/$lang-$scene.png" >> "$out/provenance.txt"
             done
           done
-          xcrun simctl spawn "$device" launchctl list > "$out/processes.txt"
-          pid=$(awk '{print $NF}' "$out/launch.txt")
-          [[ "$pid" =~ ^[0-9]+$ ]] && kill -0 "$pid"
-          xcrun simctl terminate "$device" "$bundle"
-      - name: Upload short-lived QA evidence
-        uses: actions/upload-artifact@v4
+          cd "$out"
+          shasum -a 256 tr-*.png en-*.png > screenshot-hashes.txt
+          test "$(wc -l < screenshot-hashes.txt | tr -d ' ')" = 8
+          test "$(awk '{print $1}' screenshot-hashes.txt | sort -u | wc -l | tr -d ' ')" = 8
+          cat screenshot-hashes.txt >> provenance.txt
+          echo "capture_count=8; all semantic flow assertions and distinct byte hashes passed." >> provenance.txt
+      - name: Upload short-lived fixture evidence only
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: ascend-experience-fixture-diagnostics
-          path: ${{ runner.temp }}/ascend-fixture
-          if-no-files-found: warn
+          name: ascend-recovery-bilingual-fixture
+          path: |
+            ${{ runner.temp }}/ascend-fixture/*.png
+            ${{ runner.temp }}/ascend-fixture/provenance.txt
+            ${{ runner.temp }}/ascend-fixture/source-static.txt
+            ${{ runner.temp }}/ascend-fixture/source-runtime.txt
+            ${{ runner.temp }}/ascend-fixture/offline-audit.txt
+            ${{ runner.temp }}/ascend-fixture/screenshot-hashes.txt
+          if-no-files-found: error
           retention-days: 3
+      - name: Shutdown ephemeral QA simulator
+        if: always()
+        run: |
+          if [ -n "${QA_DEVICE:-}" ]; then xcrun simctl shutdown "$QA_DEVICE" || true; fi
