@@ -115,6 +115,17 @@ run('locale parity and interpolation', () => {
   assert(!mismatches.length, `placeholder mismatch: ${mismatches.slice(0, 10).join(', ')}`);
 });
 
+run('path catalog uses honest curriculum promises', () => {
+  // Every path uses 50 ordered lessons. Completion speed depends on the
+  // learner; the editable localized path header must not invent deadlines
+  // or imply that a reflection app is a treatment.
+  const prohibited = /\b\d+\s+days?\b|digital addiction|reset your brain|financial hardness|hardness for your body/i;
+  const falsePromises = Object.entries(enResource.paths)
+    .filter(([, path]) => prohibited.test(`${path.subtitle} ${path.description}`))
+    .map(([id]) => id);
+  assert(falsePromises.length === 0, `Unsupported path promises: ${falsePromises.join(', ')}`);
+});
+
 run('JavaScript syntax', () => {
   const invalid = [];
   for (const file of jsFiles) {
