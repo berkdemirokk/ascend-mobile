@@ -1,14 +1,15 @@
 """Prepare a disposable simulator-only checkout. Never run on an app release branch."""
 import json, pathlib, subprocess, sys
 ROOT = pathlib.Path(sys.argv[1]).resolve()
-SOURCE = 'f81785a536e018438583206ae826e520efa145f4'
+SOURCE = '9f9ebf788e26410ea161162eda7fcef883d689b2'
 assert subprocess.check_output(['git','-C',str(ROOT),'rev-parse','HEAD'], text=True).strip() == SOURCE
 mobile = ROOT/'mobile'
 def write(p, data):
     (mobile/p).write_text(data+'\n')
 app = json.loads((mobile/'app.json').read_text())
 app['expo']['name'] = 'Ascend QA'
-app['expo']['scheme'] = 'ascend-qa'
+app['expo'].pop('scheme', None)  # no OS URL navigation in QA
+app['expo']['updates'] = {'enabled': False, 'checkAutomatically':'NEVER'}
 app['expo']['ios']['bundleIdentifier'] = 'com.ascend.growth.qa'
 app['expo']['extra'] = {'supabase': {'url':'https://REPLACE_ME.supabase.co','anonKey':'REPLACE_ME'}}
 app['expo']['plugins'] = [p for p in app['expo']['plugins'] if (p[0] if isinstance(p,list) else p) not in ('react-native-google-mobile-ads','expo-notifications','expo-tracking-transparency','expo-apple-authentication')]
