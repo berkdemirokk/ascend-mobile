@@ -13,95 +13,17 @@ const { appReducer } = require('./src/contexts/appReducer');
 const { useLocalPersistence } = require('./src/hooks/useLocalPersistence');
 const { NavigationContainer } = require('@react-navigation/native');
 const Stack = require('@react-navigation/native-stack').createNativeStackNavigator();
-const Tab = require('@react-navigation/bottom-tabs').createBottomTabNavigator();
-const { useTranslation } = require('react-i18next');
-const { MaterialIcons } = require('@react-native-vector-icons/material-icons/static');
-const { LT } = require('./src/config/lightTheme');
+const { createMainTabs } = require('./src/navigation/MainTabs');
 const HomeScreen = require('./src/screens/HomeScreen').default;
 const PathScreen = require('./src/screens/PathScreen').default;
 const Lesson = require('./src/screens/LessonScreen').default;
 function UnexpectedTab() { throw Error('Outside offline lesson scope'); }
-const InsightsScreen = UnexpectedTab, ProfileScreen = UnexpectedTab;
-// Verbatim tabs from candidate AppNavigator. Unvisited routes fail closed.
-const TAB_ICONS = {
-  Home: 'home',
-  Paths: 'alt-route',
-  Stats: 'bar-chart',
-  Profile: 'person',
-};
-
-// Filled variants for active state (visual hint).
-const TAB_ICONS_FILLED = {
-  Home: 'home-filled',
-  Paths: 'alt-route',
-  Stats: 'bar-chart',
-  Profile: 'person',
-};
-
-function TabIcon({ name, focused, color }) {
-  const iconName = focused
-    ? TAB_ICONS_FILLED[name] || TAB_ICONS[name] || 'circle'
-    : TAB_ICONS[name] || 'circle';
-  return <MaterialIcons name={iconName} size={24} color={color} />;
-}
-
-function MainTabs() {
-  const { t } = useTranslation();
-  return (
-    <Tab.Navigator
-      screenOptions={({ route }) => ({
-        headerShown: false,
-        tabBarStyle: {
-          backgroundColor: LT.surface,
-          borderTopWidth: 1,
-          borderTopColor: LT.outlineVariant,
-          height: 78,
-          paddingBottom: 12,
-          paddingTop: 8,
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: -4 },
-          shadowOpacity: 0.04,
-          shadowRadius: 8,
-          elevation: 4,
-        },
-        tabBarActiveTintColor: LT.primaryContainer,
-        tabBarInactiveTintColor: LT.onSurfaceVariant,
-        tabBarLabelStyle: {
-          fontSize: 10,
-          fontWeight: '900',
-          letterSpacing: 1.5,
-          textTransform: 'uppercase',
-          marginTop: 2,
-        },
-        tabBarIcon: ({ focused, color }) => (
-          <TabIcon name={route.name} focused={focused} color={color} />
-        ),
-      })}
-    >
-      <Tab.Screen
-        name="Home"
-        component={HomeScreen}
-        options={{ title: t('nav.home', 'Home') }}
-      />
-      <Tab.Screen
-        name="Paths"
-        component={PathScreen}
-        options={{ title: t('nav.paths', 'Paths') }}
-      />
-      <Tab.Screen
-        name="Stats"
-        component={InsightsScreen}
-        options={{ title: t('nav.stats', 'Stats') }}
-      />
-      <Tab.Screen
-        name="Profile"
-        component={ProfileScreen}
-        options={{ title: t('nav.profile', 'Profile') }}
-      />
-    </Tab.Navigator>
-  );
-}
-
+const MainTabs = createMainTabs({
+  Home: HomeScreen,
+  Paths: PathScreen,
+  Stats: UnexpectedTab,
+  Profile: UnexpectedTab,
+});
 
 const noop = () => {};
 const pathId = 'dopamine-detox';

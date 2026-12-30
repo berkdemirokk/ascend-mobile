@@ -1,7 +1,7 @@
 """Prepare a disposable simulator-only checkout. Never run on an app release branch."""
 import json, pathlib, subprocess, sys
 ROOT = pathlib.Path(sys.argv[1]).resolve()
-SOURCE = '9f9ebf788e26410ea161162eda7fcef883d689b2'
+SOURCE = '70d6f522137e7f5d55e7d2603e1eccc2742587d6'
 assert subprocess.check_output(['git','-C',str(ROOT),'rev-parse','HEAD'], text=True).strip() == SOURCE
 mobile = ROOT/'mobile'
 def write(p, data):
@@ -47,5 +47,5 @@ write('src/services/purchases.js', 'throw new Error("QA fixture: StoreKit must n
 write('src/services/voiceRecording.js', 'export const startRecording = async () => false; export const stopRecording = async () => null; export const cancelRecording = async () => {}; export const playRecording = async () => null;')
 # Preserve exact product JSX and translations. Only replace entry/provider and external service boundaries.
 write('index.js', (pathlib.Path(__file__).parent/'FixtureEntry.js').read_text())
-assert subprocess.check_output(['git','-C',str(ROOT),'diff','--','mobile/src/screens','mobile/src/components/lesson','mobile/src/config/lightTheme.js','mobile/src/i18n'],text=True) == ''
+assert subprocess.check_output(['git','-C',str(ROOT),'diff','--','mobile/src/screens','mobile/src/navigation','mobile/src/hooks/useLocalPersistence.js','mobile/src/contexts/appReducer.js','mobile/src/components/lesson','mobile/src/config/lightTheme.js','mobile/src/i18n'],text=True) == ''
 print('QA fixture installed; product screen sources unchanged; production network services disabled.')

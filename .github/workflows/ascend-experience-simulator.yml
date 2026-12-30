@@ -15,7 +15,7 @@ jobs:
     timeout-minutes: 75
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
-      SOURCE_SHA: 9f9ebf788e26410ea161162eda7fcef883d689b2
+      SOURCE_SHA: 70d6f522137e7f5d55e7d2603e1eccc2742587d6
       EXPO_NO_TELEMETRY: '1'
       EXPO_OFFLINE: '1'
       EXPO_NO_DOTENV: '1'
@@ -31,7 +31,7 @@ jobs:
       - name: Checkout exact design source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 9f9ebf788e26410ea161162eda7fcef883d689b2
+          ref: 70d6f522137e7f5d55e7d2603e1eccc2742587d6
           path: candidate
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
