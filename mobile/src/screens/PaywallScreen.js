@@ -252,6 +252,10 @@ export default function PaywallScreen({ navigation, route }) {
       }
       // status === 'cancelled' → user dismissed the system sheet; no alert.
     } catch (e) {
+      if (e?.code === 'ASCEND_PURCHASE_TIMEOUT') {
+        Alert.alert(t('common.storePendingTitle'), t('common.storePendingBody'));
+        return;
+      }
       if (e?.code === 'ASCEND_STORE_BUSY') {
         Alert.alert(t('common.storeBusy', 'Mağaza işlemi devam ediyor. Lütfen bekle.'));
         return;
@@ -340,6 +344,10 @@ export default function PaywallScreen({ navigation, route }) {
         ),
       );
     } catch (e) {
+      if (e?.code === 'ASCEND_PURCHASE_TIMEOUT') {
+        Alert.alert(t('common.storePendingTitle'), t('common.storePendingBody'));
+        return;
+      }
       if (e?.code === 'ASCEND_STORE_BUSY') {
         Alert.alert(t('common.storeBusy', 'Mağaza işlemi devam ediyor. Lütfen bekle.'));
         return;

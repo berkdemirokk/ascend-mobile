@@ -145,7 +145,6 @@ export function CommitPhase({
         </View>
       ) : null}
 
-      <View style={{ height: 160 }} />
     </ScrollView>
   );
 }
@@ -154,7 +153,7 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: LT_SPACING.containerMargin,
     paddingTop: 16,
-    paddingBottom: 40,
+    paddingBottom: 24,
   },
   stepChipTertiary: {
     alignSelf: 'flex-start',

@@ -129,7 +129,6 @@ export function TeachingPhase({
         </TouchableOpacity>
       ) : null}
 
-      <View style={{ height: 100 }} />
     </ScrollView>
   );
 }
@@ -138,7 +137,7 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: LT_SPACING.containerMargin,
     paddingTop: 16,
-    paddingBottom: 40,
+    paddingBottom: 24,
   },
   teachingPageHeader: {
     flexDirection: 'row',

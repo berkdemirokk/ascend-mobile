@@ -2,6 +2,8 @@ import React, { useState, useMemo, useRef, useEffect } from 'react';
 import {
   View,
   ScrollView,
+  KeyboardAvoidingView,
+  Platform,
   Text,
   
   
@@ -117,6 +119,7 @@ export default function LessonScreen({ navigation, route }) {
   const [step, setStep] = useState(STEP.TEACHING);
   const [quizIndex, setQuizIndex] = useState(0);
   const [selectedAnswer, setSelectedAnswer] = useState(null);
+  const [pendingAnswer, setPendingAnswer] = useState(null);
   const [revealed, setRevealed] = useState(false);
   const [correctCount, setCorrectCount] = useState(0);
 
@@ -280,6 +283,7 @@ export default function LessonScreen({ navigation, route }) {
     setTeachingPageIdx(0);
     setQuizIndex(0);
     setSelectedAnswer(null);
+    setPendingAnswer(null);
     setRevealed(false);
     setCorrectCount(0);
     setReflection('');
@@ -354,7 +358,7 @@ export default function LessonScreen({ navigation, route }) {
   ]);
 
   useEffect(() => {
-    let target = 0.33;
+    let target = quiz.length > 0 ? 1 / 3 : 1 / 2;
     if (step === STEP.QUIZ) target = 0.66;
     else if (step === STEP.COMMIT) target = 1.0;
     Animated.timing(stepProgress, {
@@ -363,7 +367,7 @@ export default function LessonScreen({ navigation, route }) {
       easing: Easing.out(Easing.cubic),
       useNativeDriver: false,
     }).start();
-  }, [step, stepProgress]);
+  }, [step, stepProgress, quiz.length]);
 
   // NOTE: All hooks below MUST run unconditionally on every render —
   // React's Rules of Hooks. The early `if (!path || !lesson) return`
@@ -480,16 +484,23 @@ export default function LessonScreen({ navigation, route }) {
       correctCount: correctCount + Number(isCorrect),
     };
     answerLock.current = checkpoint;
+    setPendingAnswer(idx);
     try {
-      await saveQuizAnswer(lessonId, checkpoint, !isCorrect && !isPremium && !isInGracePeriod && hearts > 0);
+      // Completed lessons are practice only; never spend a heart or
+      // recreate the durable checkpoint that completion cleared.
+      if (!alreadyCompleted) {
+        await saveQuizAnswer(lessonId, checkpoint, !isCorrect && !isPremium && !isInGracePeriod && hearts > 0);
+      }
     } catch {
       if (mountedRef.current && answerLock.current === checkpoint) {
         answerLock.current = null;
+        setPendingAnswer(null);
         Alert.alert(t('common.error', 'Hata'), t('common.quizSaveError', 'Yanıt kaydedilemedi. Lütfen tekrar dene.'));
       }
       return;
     }
     if (!mountedRef.current || answerLock.current !== checkpoint) return;
+    setPendingAnswer(null);
     setSelectedAnswer(idx);
     setRevealed(true);
     setCorrectCount(checkpoint.correctCount);
@@ -503,7 +514,7 @@ export default function LessonScreen({ navigation, route }) {
       // not lose hearts on wrong answers. This dramatically improves
       // day-1 retention — a new user who makes a mistake in their
       // first quiz won't get instantly blocked by a 0-hearts modal.
-      if (!isPremium && !isInGracePeriod) {
+      if (!alreadyCompleted && !isPremium && !isInGracePeriod) {
         // Show the modal in two cases:
         //  1) This wrong answer just consumed the user's last heart.
         //  2) The user was already at 0 hearts when the wrong answer
@@ -522,6 +533,7 @@ export default function LessonScreen({ navigation, route }) {
     if (blockIfOutOfHearts()) return;
     answerLock.current = null;
     setSelectedAnswer(null);
+    setPendingAnswer(null);
     setRevealed(false);
     if (quizIndex + 1 < quiz.length) setQuizIndex((i) => i + 1);
     else setStep(STEP.COMMIT);
@@ -805,7 +817,16 @@ export default function LessonScreen({ navigation, route }) {
       >
         <MaterialIcons name="close" size={22} color={LT.onSurfaceVariant} />
       </TouchableOpacity>
-      <View style={styles.progressTrack}>
+      <View
+        accessibilityRole="progressbar"
+        accessibilityLabel={t('lesson.phaseProgress', 'Ders ilerlemesi')}
+        accessibilityValue={{ min: 0, max: hasQuiz ? 3 : 2, now: step === STEP.TEACHING ? 1 : step === STEP.QUIZ ? 2 : hasQuiz ? 3 : 2 }}
+        style={styles.progressColumn}
+      >
+        <Text style={styles.progressLabel}>
+          {step === STEP.TEACHING ? t('lesson.teaching', 'Öğretim') : step === STEP.QUIZ ? t('lesson.quiz', 'Quiz') : t('lesson.action', 'Bugün yap')}
+        </Text>
+        <View style={styles.progressTrack}>
         <Animated.View
           style={[
             styles.progressFillWrap,
@@ -824,6 +845,7 @@ export default function LessonScreen({ navigation, route }) {
             style={styles.progressFill}
           />
         </Animated.View>
+        </View>
       </View>
       {!isPremium && (
         <View style={styles.heartsBadge}>
@@ -854,6 +876,7 @@ export default function LessonScreen({ navigation, route }) {
       quizIndex={quizIndex}
       quizLength={quiz.length}
       selectedAnswer={selectedAnswer}
+      pendingAnswer={pendingAnswer}
       revealed={revealed}
       handleSelectAnswer={handleQuizAnswer}
       isInGracePeriod={isInGracePeriod}
@@ -890,7 +913,7 @@ export default function LessonScreen({ navigation, route }) {
         ? t('lesson.startQuiz', 'Quizi başlat')
         : t('lesson.gotIt', 'Anladım');
       return (
-        <View style={styles.bottomCTAWrap}>
+        <View testID="lesson-bottom-actions" style={styles.bottomCTAWrap}>
           <TouchableOpacity onPress={handleTeachingNext} activeOpacity={0.9} style={styles.ctaShadow}>
             <LinearGradient
               colors={[LT.primaryContainer, LT.primaryContainer]}
@@ -909,10 +932,11 @@ export default function LessonScreen({ navigation, route }) {
     }
     if (step === STEP.QUIZ) {
       return (
-        <View style={styles.bottomCTAWrap}>
+        <View testID="lesson-bottom-actions" style={styles.bottomCTAWrap}>
           <TouchableOpacity
             onPress={handleQuizContinue}
             disabled={!revealed}
+            accessibilityState={{ busy: pendingAnswer !== null }}
             activeOpacity={0.9}
             style={styles.ctaShadow}
           >
@@ -922,8 +946,8 @@ export default function LessonScreen({ navigation, route }) {
               end={{ x: 1, y: 1 }}
               style={styles.ctaButton}
             >
-              <Text style={[styles.ctaText, !revealed && { opacity: 0.5 }]}>
-                {revealed
+              <Text style={[styles.ctaText, !revealed && { color: LT.onSurfaceVariant }]}>
+                {pendingAnswer !== null ? t('lesson.savingAnswer', 'Yanıt kaydediliyor…') : revealed
                   ? quizIndex + 1 < quiz.length
                     ? t('common.continue', 'Devam')
                     : t('common.next', 'İleri')
@@ -937,10 +961,11 @@ export default function LessonScreen({ navigation, route }) {
     }
     const canComplete = (actionDone || alreadyCompleted) && !completing;
     return (
-      <View style={styles.bottomCTAWrap}>
+      <View testID="lesson-bottom-actions" style={styles.bottomCTAWrap}>
         <TouchableOpacity
           onPress={handleComplete}
           disabled={!canComplete}
+          accessibilityState={{ busy: completing }}
           activeOpacity={0.9}
           style={styles.ctaShadow}
         >
@@ -950,15 +975,15 @@ export default function LessonScreen({ navigation, route }) {
                 ? ['#10B981', '#059669']
                 : canComplete
                   ? [LT.primaryContainer, LT.primaryContainer]
-                  : ['rgba(227, 18, 18, 0.4)', 'rgba(227, 18, 18, 0.4)']
+                  : [LT.surfaceContainerHigh, LT.surfaceContainerHigh]
             }
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={styles.ctaButton}
           >
-            <MaterialIcons name="check-circle" size={20} color={LT.onPrimary} />
-            <Text style={[styles.ctaText, !canComplete && { opacity: 0.6 }]}>
-              {alreadyCompleted
+            <MaterialIcons name="check-circle" size={20} color={canComplete ? LT.onPrimary : LT.onSurfaceVariant} />
+            <Text style={[styles.ctaText, !canComplete && { color: LT.onSurfaceVariant }]}>
+              {completing ? t('lesson.savingLesson', 'Ders kaydediliyor…') : alreadyCompleted
                 ? t('lesson.completed', '✓ Tamamlandı')
                 : t('lesson.completeLesson', '✓ Dersi tamamla')}
             </Text>
@@ -976,7 +1001,7 @@ export default function LessonScreen({ navigation, route }) {
   return (
     <SafeAreaView style={styles.safeArea}>
       <StatusBar barStyle="dark-content" />
-      <View style={styles.container}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.container}>
         <View style={[styles.glow, { top: -80, right: -60 }]} pointerEvents="none" />
         <View
           style={[styles.glow, styles.glowPurple, { bottom: -80, left: -60 }]}
@@ -1253,7 +1278,7 @@ export default function LessonScreen({ navigation, route }) {
             </ScrollView>
           </View>
         )}
-      </View>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -1286,11 +1311,13 @@ const styles = StyleSheet.create({
     borderBottomColor: LT.outlineVariant,
   },
   closeBtn: {
-    width: 36, height: 36, borderRadius: 12,
+    width: 44, height: 44, borderRadius: 12,
     alignItems: 'center', justifyContent: 'center',
   },
+  progressColumn: { flex: 1, minWidth: 0, gap: 5 },
+  progressLabel: { color: LT.onSurfaceVariant, fontSize: 12, fontWeight: '700' },
   progressTrack: {
-    flex: 1, height: 8,
+    height: 8,
     backgroundColor: LT.surfaceContainerHigh,
     borderRadius: 4, overflow: 'hidden',
   },
@@ -1427,9 +1454,10 @@ const styles = StyleSheet.create({
   // users who want to go deeper.
 
   bottomCTAWrap: {
-    position: 'absolute', bottom: 0, left: 0, right: 0,
-    paddingHorizontal: 20, paddingBottom: 24, paddingTop: 12,
-    backgroundColor: 'rgba(249, 249, 249, 0.95)',
+    flexShrink: 0,
+    paddingHorizontal: 20, paddingBottom: 16, paddingTop: 12,
+    backgroundColor: LT.background,
+    borderTopWidth: 1, borderTopColor: LT.outlineVariant,
   },
   ctaShadow: {
     borderRadius: 18,
@@ -1441,16 +1469,15 @@ const styles = StyleSheet.create({
   ctaButton: {
     flexDirection: 'row',
     alignItems: 'center', justifyContent: 'center',
-    paddingVertical: 18, borderRadius: 18, gap: 8,
+    minHeight: 52, paddingVertical: 16, paddingHorizontal: 16, borderRadius: 18, gap: 8,
   },
   ctaText: {
     color: LT.onPrimary,
-    fontSize: 16, fontWeight: '800', letterSpacing: 0.3,
+    fontSize: 16, fontWeight: '800', flexShrink: 1, textAlign: 'center',
   },
   ctaHint: {
-    color: LT.outline, fontSize: 10, fontWeight: '700',
-    letterSpacing: 2, textAlign: 'center',
-    textTransform: 'uppercase', marginTop: 12,
+    color: LT.onSurfaceVariant, fontSize: 12, fontWeight: '600',
+    textAlign: 'center', marginTop: 8,
   },
 
   celebration: {

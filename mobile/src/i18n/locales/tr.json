@@ -1,5 +1,7 @@
 {
   "common": {
+    "storePendingTitle": "App Store bekleniyor",
+    "storePendingBody": "App Store sonucu henüz doğrulamadı. Yeni bir satın alma veya geri yükleme başlatmadan önce bekle.",
     "storeBusy": "Mağaza işlemi devam ediyor. Lütfen bekle.",
     "quizSaveError": "Yanıt kaydedilemedi. Lütfen tekrar dene.",
     "lessonSaveError": "Ders kaydedilemedi. Lütfen tekrar dene.",
@@ -233,6 +235,9 @@
     "weekendOfferBody": "Premium ile seri koruması, sınırsız kalp ve reklamsız deneyim."
   },
   "lesson": {
+    "phaseProgress": "Ders ilerlemesi",
+    "savingAnswer": "Yanıt kaydediliyor…",
+    "savingLesson": "Ders kaydediliyor…",
     "playAudio": "Sesli dinle",
     "stopAudio": "Durdur",
     "voiceRecord": "SESLİ KAYIT",

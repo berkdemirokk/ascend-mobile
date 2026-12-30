@@ -20,7 +20,7 @@ const translate = locale => (key, fallback, vars) => {
   return value.replace(/{{(\w+)}}/g, (_, k) => (vars || fallback || {})[k] ?? '');
 };
 const noop = () => {};
-function harness(name, { locale = en, width = 375, fontScale = 1, progress = {}, premium = false, activePathId = 'dopamine-detox', offer = null } = {}) {
+function harness(name, { locale = en, width = 375, fontScale = 1, progress = {}, premium = false, activePathId = 'dopamine-detox', offer = null, storeError = null } = {}) {
   let slots = [], cursor = 0, effects = [], dirty = false;
   const navigations = [], purchases = [], alerts = [];
   let offerReads = 0;
@@ -79,8 +79,8 @@ function harness(name, { locale = en, width = 375, fontScale = 1, progress = {},
     '../services/reflectionSignals': { collectReflectionTexts: () => [], analyzeReflections: () => ({}), dominantReflectionCategory: () => null },
     '../services/purchases': {
       getAvailablePackages: async () => { offerReads++; if (offer instanceof Error) throw offer; return offer; },
-      purchasePremium: async period => { purchases.push(period); return { status: 'cancelled' }; },
-      restorePurchases: async () => false, getPurchasesDiagnostics: () => ({}),
+      purchasePremium: async period => { purchases.push(period); if (storeError) throw storeError; return { status: 'cancelled' }; },
+      restorePurchases: async () => { if (storeError) throw storeError; return false; }, getPurchasesDiagnostics: () => ({}),
     },
     '../config/paywallVariants': { getPaywallVariant: async () => ({ id: 'A' }), logPaywallEvent: noop },
     '../services/analytics': { track: noop },
@@ -213,6 +213,15 @@ async function main() {
   const single = harness('PaywallScreen', { offer: { monthly: pkg(4.99,'USD','$4.99'), yearly: null }});
   single.render(); await settle();
   assert(id(single.render(), 'paywall-disclosure').props.children.includes('$4.99'));
+  // A timed-out native StoreKit request could still succeed; the UI must
+  // be truthful about uncertainty and not instruct the user to repurchase.
+  for (const locale of [en, tr]) {
+    const timeout = harness('PaywallScreen', { locale, storeError: Object.assign(new Error('purchase timed out'), { code: 'ASCEND_PURCHASE_TIMEOUT' }), offer: { monthly: pkg(4.99, 'USD', '$4.99'), yearly: null } });
+    timeout.render(); await settle();
+    await id(timeout.render(), 'paywall-cta').props.onPress();
+    const expected = locale === en ? 'The App Store has not confirmed the result yet. Wait before starting another purchase or restore.' : 'App Store sonucu henüz doğrulamadı. Yeni bir satın alma veya geri yükleme başlatmadan önce bekle.';
+    assert(timeout.alerts.some(a => a.includes(expected)), 'Native timeout must disclose uncertain status, not generic retry');
+  }
   console.log('First-session UI contracts passed: Home premium routing and alternative, next lesson, 50 chronological cards, language, 320/375/430pt, 3.12x font scale, price loading/error/selection, exact pre-CTA billing. Native screenshot/VoiceOver remains unverified.');
 }
 main().catch(e => { console.error(e); process.exitCode = 1; });

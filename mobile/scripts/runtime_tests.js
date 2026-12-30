@@ -217,6 +217,48 @@ const main = async () => {
   await assertRejects(() => guarded.purchasePremium(), /already in progress/, 'purchase during restore');
   assert(await restore && sheetCalls === 2, 'can restore after cancelled purchase');
 
+  // A JavaScript watchdog cannot dismiss an already-open StoreKit sheet.
+  // Fire timers deterministically and leave the native promise unresolved.
+  const realSetTimeout = global.setTimeout;
+  const realClearTimeout = global.clearTimeout;
+  const timers = new Map();
+  let nextTimer = 0;
+  global.setTimeout = fn => { timers.set(++nextTimer, fn); return nextTimer; };
+  global.clearTimeout = id => timers.delete(id);
+  try {
+    for (const mode of ['purchase', 'restore']) {
+      let settleNative, rejectNative;
+      let nativeCalls = 0;
+      const nativeResult = new Promise((resolve, reject) => { settleNative = resolve; rejectNative = reject; });
+      const operations = createPurchaseOperations({
+        getOfferings: async () => ({ availablePackages: [monthly] }),
+        ensureReady: async () => ({
+          purchasePackage: () => { nativeCalls++; return mode === 'purchase' && nativeCalls === 1 ? nativeResult : Promise.resolve({ customerInfo: activeCustomer }); },
+          restorePurchases: () => { nativeCalls++; return mode === 'restore' && nativeCalls === 1 ? nativeResult : Promise.resolve(activeCustomer); },
+        }),
+        entitlementId,
+      });
+      const first = mode === 'purchase' ? operations.purchasePremium() : operations.restorePurchases();
+      const visibleResult = first.then(() => null, e => e);
+      await new Promise(resolve => setImmediate(resolve));
+      assert(nativeCalls === 1 && timers.size === 1, 'one actual native call and watchdog');
+      [...timers.values()][0]();
+      assert((await visibleResult)?.code === 'ASCEND_PURCHASE_TIMEOUT', 'the UI watchdog must resolve, with uncertainty');
+      const attempts = await Promise.allSettled([operations.purchasePremium(), operations.restorePurchases()]);
+      assert(attempts.every(r => r.status === 'rejected' && r.reason.code === 'ASCEND_STORE_BUSY'),
+        'watchdog expiry must not release the native StoreKit lock');
+      assert(nativeCalls === 1, 'no native purchase or restore may overlap after watchdog');
+      if (mode === 'purchase') settleNative({ customerInfo: activeCustomer });
+      else rejectNative(Object.assign(new Error('cancelled'), { userCancelled: true }));
+      await new Promise(resolve => setImmediate(resolve));
+      assert(await operations.restorePurchases(), 'definitive native settlement releases lock');
+      assert(nativeCalls === 2 && timers.size === 0, 'one post-settlement restore; all timers disposed');
+    }
+  } finally {
+    global.setTimeout = realSetTimeout;
+    global.clearTimeout = realClearTimeout;
+  }
+
   const pending = createPurchaseOperations({
     getOfferings: async () => ({ availablePackages: [monthly] }),
     ensureReady: async () => ({ purchasePackage: async () => ({ customerInfo: inactiveCustomer }) }),

@@ -10,6 +10,7 @@ export function QuizPhase({
   quizIndex,
   quizLength,
   selectedAnswer,
+  pendingAnswer = null,
   revealed,
   handleSelectAnswer,
   teachingPages = [],
@@ -49,7 +50,7 @@ export function QuizPhase({
 
       <View style={styles.optionsContainer}>
         {currentQuestion.options.map((opt, idx) => {
-          const isSelected = selectedAnswer === idx;
+          const isSelected = selectedAnswer === idx || pendingAnswer === idx;
           const isCorrect = idx === currentQuestion.correct;
           const showCorrect = revealed && isCorrect;
           const showWrong = revealed && isSelected && !isCorrect;
@@ -84,10 +85,10 @@ export function QuizPhase({
               style={cardStyle}
               onPress={() => handleSelectAnswer(idx)}
               activeOpacity={0.85}
-              disabled={revealed}
+              disabled={revealed || pendingAnswer !== null}
               accessibilityRole="radio"
               accessibilityLabel={[letters[idx], opt, showCorrect && t('lesson.solution', 'Doğru cevap')].filter(Boolean).join(', ')}
-              accessibilityState={{ checked: isSelected, selected: isSelected }}
+              accessibilityState={{ checked: isSelected, selected: isSelected, busy: pendingAnswer === idx }}
             >
               <View style={letterBoxStyle}>
                 <Text style={[styles.optionLetter, { color: letterColor }]}>
@@ -180,7 +181,6 @@ export function QuizPhase({
         </View>
       )}
 
-      <View style={{ height: 100 }} />
     </ScrollView>
   );
 }
@@ -189,7 +189,7 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: LT_SPACING.containerMargin,
     paddingTop: 16,
-    paddingBottom: 40,
+    paddingBottom: 24,
   },
   stepChip: {
     alignSelf: 'flex-start',

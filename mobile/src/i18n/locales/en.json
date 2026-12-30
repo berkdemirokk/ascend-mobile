@@ -1,5 +1,7 @@
 {
   "common": {
+    "storePendingTitle": "Waiting for App Store",
+    "storePendingBody": "The App Store has not confirmed the result yet. Wait before starting another purchase or restore.",
     "storeBusy": "A store request is already in progress. Please wait.",
     "quizSaveError": "Your answer could not be saved. Please try again.",
     "lessonSaveError": "Your lesson could not be saved. Please try again.",
@@ -233,6 +235,9 @@
     "weekendOfferBody": "Premium: streak freezes, unlimited hearts, ad-free."
   },
   "lesson": {
+    "phaseProgress": "Lesson progress",
+    "savingAnswer": "Saving answer…",
+    "savingLesson": "Saving lesson…",
     "playAudio": "Listen",
     "stopAudio": "Stop",
     "voiceRecord": "RECORD VOICE",

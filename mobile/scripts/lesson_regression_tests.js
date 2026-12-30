@@ -86,7 +86,7 @@ function createLessonHarness({ isPremium = false, isInGracePeriod = false, hasQu
     'react/jsx-runtime': require('react/jsx-runtime'),
     'react-native': {
       AccessibilityInfo: { announceForAccessibility: text => announcements.push(text) },
-      View: 'View', Text: 'Text', ScrollView: 'ScrollView', StatusBar: 'StatusBar',
+      View: 'View', Text: 'Text', ScrollView: 'ScrollView', StatusBar: 'StatusBar', KeyboardAvoidingView: 'KeyboardAvoidingView', Platform: { OS: 'ios' },
       StyleSheet: { create: value => value }, Alert: { alert: noop },
       Animated: { Value: AnimatedValue, View: 'AnimatedView', timing: animation, spring: animation, sequence: animation },
       Easing: { out: value => value, cubic: noop },
@@ -209,6 +209,50 @@ async function main() {
   reviewing.state.pathProgress = { focus: { completed: ['focus-1'] } };
   assert.equal(find(reviewing.render(), 'OutOfHeartsModal').props.visible, false,
     'Already-completed lessons remain reviewable at zero hearts');
+
+  // Reviewing completed lessons is read-only study, not a new attempt.
+  const review = createLessonHarness();
+  review.state.pathProgress = { focus: { completed: ['focus-1'] } };
+  let writes = 0;
+  review.state.saveQuizAnswer = async () => { writes++; };
+  review.state.hearts = 1;
+  cta(review.render()).props.onPress();
+  await quiz(review).choices[0].props.onPress();
+  assert(quiz(review).element.props.revealed, 'Review still shows answer feedback');
+  assert.equal(writes, 0, 'Completed lesson review must not save a new quiz checkpoint or consume a heart');
+  assert.equal(review.timers.filter(t => t.delay === 800).length, 0, 'Review must not trigger an out-of-hearts modal');
+
+  // While a durable answer write is in flight, show the actual busy state.
+  const saving = createLessonHarness();
+  cta(saving.render()).props.onPress();
+  let releaseAnswer;
+  saving.state.saveQuizAnswer = () => new Promise(resolve => { releaseAnswer = resolve; });
+  const answerRequest = quiz(saving).choices[1].props.onPress();
+  const pendingQuiz = quiz(saving);
+  assert(pendingQuiz.choices.every(node => node.props.disabled), 'All answer buttons disabled while saving');
+  assert.equal(pendingQuiz.choices[1].props.accessibilityState.busy, true, 'Chosen answer exposes busy status');
+  const busyCta = cta(saving.render());
+  assert.equal(busyCta.props.accessibilityState.busy, true, 'The next action exposes a visible save-in-progress state');
+  assert(elements(busyCta).some(n => n.type === 'Text' && n.props.children === 'Yanıt kaydediliyor…'));
+  releaseAnswer();
+  await answerRequest;
+  assert(quiz(saving).element.props.revealed);
+  assert(!cta(saving.render()).props.disabled);
+
+  // The bottom action must occupy its own space instead of occluding long
+  // contents of the scroll view at large font sizes. Check the actual JSX
+  // and style contracts (not physical geometry).
+  const lessonLayout = createLessonHarness();
+  const lessonTree = lessonLayout.render();
+  const progress = elements(lessonTree).find(n => n.props.accessibilityRole === 'progressbar');
+  assert(progress, 'Expose the lesson phase progress to assistive technology');
+  assert.deepEqual(progress.props.accessibilityValue, { min: 0, max: 3, now: 1 });
+  assert.equal(find(lessonTree, 'KeyboardAvoidingView')?.props.behavior, 'padding', 'iOS keyboard must not cover the reflection controls');
+  const bottom = elements(lessonTree).find(n => n.props.testID === 'lesson-bottom-actions');
+  assert(bottom && bottom.props.style.position !== 'absolute', 'Footer is in normal layout flow');
+  cta(lessonTree).props.onPress();
+  const quizProgress = elements(lessonLayout.render()).find(n => n.props.accessibilityRole === 'progressbar');
+  assert.equal(quizProgress.props.accessibilityValue.now, 2);
 
   for (const flags of [{}, { isPremium: true }, { isInGracePeriod: true }]) {
     const h = createLessonHarness(flags);

@@ -33,8 +33,15 @@ export const createPurchaseOperations = ({
 }) => {
   // Screen state can lag a second tap, including a restore from Settings.
   let busy = false;
+  // The UI watchdog cannot cancel StoreKit. Keep a second guard until the
+  // actual native operation settles, even after our caller sees a timeout.
+  let nativeInFlight = false;
+  const trackNative = promise => {
+    nativeInFlight = true;
+    return Promise.resolve(promise).finally(() => { nativeInFlight = false; });
+  };
   const exclusive = (operation) => async (...args) => {
-    if (busy) {
+    if (busy || nativeInFlight) {
       const error = new Error('Store operation already in progress');
       error.code = 'ASCEND_STORE_BUSY';
       throw error;
@@ -63,7 +70,7 @@ export const createPurchaseOperations = ({
       }
 
       const { customerInfo } = await withOperationTimeout(
-        purchases.purchasePackage(purchasePackage),
+        trackNative(purchases.purchasePackage(purchasePackage)),
         PURCHASE_TIMEOUT_MS,
         'purchase',
       );
@@ -81,7 +88,7 @@ export const createPurchaseOperations = ({
     const purchases = await ensureReady();
     if (!purchases) throw new Error(unavailableMessage);
     const customerInfo = await withOperationTimeout(
-      purchases.restorePurchases(),
+      trackNative(purchases.restorePurchases()),
       RESTORE_TIMEOUT_MS,
       'restore',
     );
