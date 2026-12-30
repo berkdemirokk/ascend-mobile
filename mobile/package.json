@@ -1,6 +1,6 @@
 {
   "name": "ascend-level-up",
-  "version": "1.0.46",
+  "version": "1.0.47",
   "main": "index.js",
   "scripts": {
     "start": "expo start",
@@ -78,6 +78,6 @@
         "listUnknownPackages": false
       }
     },
-    "version": "1.0.46"
+    "version": "1.0.47"
   }
 }

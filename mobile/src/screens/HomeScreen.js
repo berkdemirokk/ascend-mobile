@@ -481,39 +481,10 @@ export default function HomeScreen({ navigation }) {
       >
         {/* Greeting */}
         <View style={styles.greetingBlock}>
-          <Text style={styles.greetingLabel}>{greeting}</Text>
-          <Text style={styles.greetingName}>{username}</Text>
-          {/* Archetype chip — the identity badge the user picked at
-              onboarding. Surfacing it here makes the onboarding choice
-              consequential: every Home open re-reads who they're
-              becoming, which is the core identity-based-habits loop. */}
-          {userProfile?.archetype ? (
-            <View style={styles.archetypeChip}>
-              <MaterialIcons
-                name={getArchetypeById(userProfile.archetype).icon}
-                size={12}
-                color={getArchetypeById(userProfile.archetype).accent}
-              />
-              <Text style={styles.archetypeChipText}>
-                {t(
-                  getArchetypeById(userProfile.archetype).nameKey,
-                  getArchetypeById(userProfile.archetype).nameFallback,
-                )}
-              </Text>
-            </View>
-          ) : null}
-          {/* Active pledge — when the user has committed a sentence
-              to this path, surface it as a quiet quote under their
-              name. Commitment-device research: even just re-reading
-              your own written promise reactivates the adherence loop. */}
-          {pathPledges?.[activePathId] ? (
-            <Text style={styles.pledgeQuote} numberOfLines={2}>
-              "{pathPledges[activePathId]}"
-            </Text>
-          ) : null}
+          <Text style={styles.greetingLabel}>{greeting} <Text style={styles.greetingName}>{username}</Text></Text>
         </View>
 
-        <View style={[styles.ctaCard, todayCompleted && styles.ctaCardDone]}>
+        <View style={styles.ctaCard}>
           <View style={styles.lessonBody}>
             <View style={styles.ctaCardHeader}>
               <Text style={styles.ctaCardLabel}>
@@ -525,7 +496,7 @@ export default function HomeScreen({ navigation }) {
                 <MaterialIcons
                   name={activePath.materialIcon}
                   size={12}
-                  color={DISCIPLINE.onInkMuted}
+                  color={DISCIPLINE.muted}
                 />
                 <Text style={styles.ctaPathBadgeText}>
                   {t(`paths.${activePath.id}.shortTitle`, activePath.id)}
@@ -559,7 +530,7 @@ export default function HomeScreen({ navigation }) {
                     )
                 : currentLesson
                   ? t(
-                      `lessons.${currentLesson.pathId}.${currentLesson.order}.summary`,
+                      `lessons.${currentLesson.pathId}.${currentLesson.order}.${nextRequiresPremium ? 'summary' : 'action'}`,
                       t(
                         'home.ctaGenericSub',
                         'Beş dakika ayır. Tek bir şeyi gerçekten uygula.',
@@ -600,11 +571,12 @@ export default function HomeScreen({ navigation }) {
                 <MaterialIcons
                   name={nextRequiresPremium ? 'lock' : 'arrow-forward'}
                   size={20}
-                  color={LT.onPrimary}
+                  color={todayCompleted ? DISCIPLINE.ink : DISCIPLINE.onInk}
                 />
               </TouchableOpacity>
             ) : (
               <TouchableOpacity
+                accessibilityRole="button"
                 style={[styles.ctaButton, styles.ctaButtonSecondary]}
                 onPress={() => navigation.navigate('Paths')}
                 activeOpacity={0.85}
@@ -623,10 +595,12 @@ export default function HomeScreen({ navigation }) {
                 activeOpacity={0.85}
               >
                 <Text style={styles.otherPathsText}>{t('home.viewPaths', 'YOLLARA GÖZAT')}</Text>
-                <MaterialIcons name="chevron-right" size={20} color={DISCIPLINE.onInk} />
+                <MaterialIcons name="chevron-right" size={20} color={DISCIPLINE.ink} />
               </TouchableOpacity>
             ) : null}
-            <View testID="home-progress-meter" accessibilityRole="progressbar"
+          </View>
+          <DailySummit complete={todayCompleted} />
+          <View testID="home-progress-meter" accessible accessibilityRole="progressbar"
               accessibilityLabel={t('path.lessonProgress', 'İlerleme')}
               accessibilityValue={{ min: 0, max: journeyProgress.total, now: journeyProgress.completed }}
               style={styles.journeyMeter}>
@@ -635,9 +609,7 @@ export default function HomeScreen({ navigation }) {
                 <Text style={styles.journeyMeterText}>{journeyProgress.percent}%</Text>
               </View>
               <View style={styles.journeyTrack}><View style={[styles.journeyFill, { width: `${Math.min(100, journeyProgress.percent)}%` }]} /></View>
-            </View>
           </View>
-          <DailySummit complete={todayCompleted} />
         </View>
 
         {/* Real 7-day habit evidence directly after today’s mission. */}
@@ -649,6 +621,39 @@ export default function HomeScreen({ navigation }) {
           longestStreak={longestStreak}
           onPress={() => setStreakInfoVisible(true)}
         />
+
+        {userProfile?.archetype || pathPledges?.[activePathId] ? (
+          <View style={styles.greetingBlock}>
+            {/* Archetype chip — the identity badge the user picked at
+                onboarding. Surfacing it here makes the onboarding choice
+                consequential: every Home open re-reads who they're
+                becoming, which is the core identity-based-habits loop. */}
+            {userProfile?.archetype ? (
+              <View style={styles.archetypeChip}>
+                <MaterialIcons
+                  name={getArchetypeById(userProfile.archetype).icon}
+                  size={12}
+                  color={getArchetypeById(userProfile.archetype).accent}
+                />
+                <Text style={styles.archetypeChipText}>
+                  {t(
+                    getArchetypeById(userProfile.archetype).nameKey,
+                    getArchetypeById(userProfile.archetype).nameFallback,
+                  )}
+                </Text>
+              </View>
+            ) : null}
+            {/* Active pledge — when the user has committed a sentence
+                to this path, surface it as a quiet quote under their
+                name. Commitment-device research: even just re-reading
+                your own written promise reactivates the adherence loop. */}
+            {pathPledges?.[activePathId] ? (
+              <Text style={styles.pledgeQuote}>
+                "{pathPledges[activePathId]}"
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
 
         {/* Empathy banner shown the first time the user opens Home
             after losing a real streak (>=3 days). Persists across app
@@ -1174,20 +1179,8 @@ const styles = StyleSheet.create({
     paddingTop: 14,
     paddingBottom: 16,
   },
-  greetingLabel: {
-    fontSize: 11,
-    fontWeight: '900',
-    letterSpacing: 2,
-    color: LT.onSurfaceVariant,
-    marginBottom: 4,
-  },
-  greetingName: {
-    fontSize: 28,
-    fontWeight: '700',
-    letterSpacing: 0,
-    color: LT.onSurface,
-    marginBottom: 6,
-  },
+  greetingLabel: { fontSize: 15, color: DISCIPLINE.muted, fontWeight: '500' },
+  greetingName: { fontWeight: '700', color: DISCIPLINE.ink },
   archetypeChip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1472,17 +1465,8 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
 
-  ctaCard: {
-    marginHorizontal: LT_SPACING.containerMargin,
-    marginBottom: 16,
-    backgroundColor: DISCIPLINE.ink,
-    borderRadius: DISCIPLINE.radius,
-    overflow: 'hidden',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: DISCIPLINE.ink,
-  },
-  ctaCardDone: { borderColor: DISCIPLINE.progress },
-  lessonBody: { padding: 20 },
+  ctaCard: { width: '100%', backgroundColor: DISCIPLINE.paper },
+  lessonBody: { width: '100%', maxWidth: 600, alignSelf: 'center', paddingHorizontal: LT_SPACING.containerMargin, paddingVertical: 12 },
   ctaCardHeader: {
     flexWrap: 'wrap',
     gap: 8,
@@ -1491,21 +1475,21 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 12,
   },
-  ctaCardLabel: { fontSize: 12, fontWeight: '700', letterSpacing: 0.6, color: DISCIPLINE.progress },
+  ctaCardLabel: { fontSize: 12, fontWeight: '700', letterSpacing: 0.6, color: DISCIPLINE.action },
   ctaPathBadge: { flexDirection: 'row', alignItems: 'center', gap: 5, maxWidth: '100%' },
-  ctaPathBadgeText: { flexShrink: 1, fontSize: 13, fontWeight: '600', color: DISCIPLINE.onInkMuted },
+  ctaPathBadgeText: { flexShrink: 1, fontSize: 13, fontWeight: '600', color: DISCIPLINE.muted },
   ctaTitle: {
-    fontSize: 26,
+    fontSize: 34,
     fontWeight: '700',
     letterSpacing: -0.35,
-    color: DISCIPLINE.onInk,
-    lineHeight: 30,
+    color: DISCIPLINE.ink,
+    lineHeight: 40,
     marginBottom: 8,
   },
-  ctaDescription: { fontSize: 17, color: DISCIPLINE.onInkMuted, lineHeight: 24, marginBottom: 16 },
-  returnPlan: { borderLeftWidth: 2, borderLeftColor: DISCIPLINE.progress, paddingLeft: 12, marginBottom: 16, gap: 4 },
-  returnPlanTitle: { color: DISCIPLINE.onInk, fontSize: 17, fontWeight: '700', lineHeight: 24 },
-  journeyMeter: { marginTop: 20, gap: 8 },
+  ctaDescription: { fontSize: 17, color: DISCIPLINE.muted, lineHeight: 25, marginBottom: 22 },
+  returnPlan: { borderLeftWidth: 2, borderLeftColor: DISCIPLINE.action, paddingLeft: 12, marginBottom: 16, gap: 4 },
+  returnPlanTitle: { color: DISCIPLINE.ink, fontSize: 17, fontWeight: '700', lineHeight: 24 },
+  journeyMeter: { backgroundColor: DISCIPLINE.ink, paddingHorizontal: LT_SPACING.containerMargin, paddingVertical: 16, gap: 8 },
   journeyMeterLabels: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8 },
   journeyMeterText: { fontSize: 15, fontWeight: '600', color: DISCIPLINE.onInkMuted },
   journeyTrack: { height: 6, backgroundColor: DISCIPLINE.inkTrack, borderRadius: 6, overflow: 'hidden' },
@@ -1515,29 +1499,24 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: LT.primary,
+    backgroundColor: DISCIPLINE.ink,
     minHeight: 52,
     padding: 12,
-    borderRadius: LT_RADIUS.lg,
-    shadowColor: LT.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0,
-    shadowRadius: 8,
-    elevation: 0,
+    borderRadius: 28,
   },
   otherPathsButton: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 10 },
-  otherPathsText: { flexShrink: 1, textAlign: 'center', fontSize: 14, fontWeight: '700', color: DISCIPLINE.onInk },
+  otherPathsText: { flexShrink: 1, textAlign: 'center', fontSize: 14, fontWeight: '700', color: DISCIPLINE.ink },
   ctaButtonSecondary: {
     backgroundColor: 'transparent',
     borderWidth: 1.5,
-    borderColor: DISCIPLINE.onInkMuted,
+    borderColor: DISCIPLINE.muted,
     shadowOpacity: 0,
     elevation: 0,
   },
   ctaButtonText: {
     flexShrink: 1,
     textAlign: 'center',
-    color: LT.onPrimary,
+    color: DISCIPLINE.onInk,
     fontSize: 17,
     fontWeight: '700',
     letterSpacing: 0,
@@ -1545,7 +1524,7 @@ const styles = StyleSheet.create({
   ctaButtonTextSecondary: {
     flexShrink: 1,
     textAlign: 'center',
-    color: DISCIPLINE.onInk,
+    color: DISCIPLINE.ink,
     fontSize: 17,
     fontWeight: '700',
     letterSpacing: 0,

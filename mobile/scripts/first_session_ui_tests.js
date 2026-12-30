@@ -140,6 +140,7 @@ async function main() {
       assert(routeMeter, 'Path must show actual completed/total progress at the top');
       assert.deepEqual(routeMeter.props.accessibilityValue, { min: 0, max: 50, now: 7 });
       const homeMeter = id(freeTree, 'home-progress-meter');
+      assert(homeMeter.props.accessible && flatten(freeCta.props.style).minHeight >= 44);
       assert(homeMeter, 'Home mission must show actual progress in active path');
       assert.deepEqual(homeMeter.props.accessibilityValue, { min: 0, max: 50, now: 7 });
       const returned = harness('HomeScreen', { locale, width, fontScale, progress: completed(7), todayCompleted: true });

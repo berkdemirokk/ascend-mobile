@@ -35,7 +35,7 @@ export function QuizPhase({
   };
 
   return (
-    <ScrollView ref={scroll} contentContainerStyle={[styles.content, !revealed && styles.centered]} showsVerticalScrollIndicator={false}>
+    <ScrollView ref={scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator>
       <Text accessibilityRole="header" style={styles.title}>{currentQuestion.q}</Text>
       <Text style={styles.questionSubtitle}>
         {t('lesson.quizHint', 'Doğru olduğunu düşündüğün cevabı seç.')}
@@ -55,16 +55,16 @@ export function QuizPhase({
           if (showCorrect) {
             cardStyle.push({
               backgroundColor: 'rgba(16, 185, 129, 0.12)',
-              borderColor: '#10B981',
+              borderColor: '#056047',
             });
-            letterBoxStyle.push({ backgroundColor: '#10B981', borderColor: '#10B981' });
+            letterBoxStyle.push({ backgroundColor: '#056047', borderColor: '#056047' });
             letterColor = '#FFFFFF';
           } else if (showWrong) {
             cardStyle.push({
               backgroundColor: 'rgba(239, 68, 68, 0.12)',
-              borderColor: '#EF4444',
+              borderColor: '#AB2626',
             });
-            letterBoxStyle.push({ backgroundColor: '#EF4444', borderColor: '#EF4444' });
+            letterBoxStyle.push({ backgroundColor: '#AB2626', borderColor: '#AB2626' });
             letterColor = '#FFFFFF';
           } else if (isSelected) {
             cardStyle.push(styles.optionCardSelected);
@@ -91,17 +91,17 @@ export function QuizPhase({
               <Text
                 style={[
                   styles.optionText,
-                  showCorrect && { color: '#047857', fontWeight: '700' },
-                  showWrong && { color: '#B91C1C', fontWeight: '700' },
+                  showCorrect && { color: '#056047', fontWeight: '700' },
+                  showWrong && { color: '#AB2626', fontWeight: '700' },
                 ]}
               >
                 {opt}
               </Text>
               {showCorrect && (
-                <MaterialIcons name="check-circle" size={22} color="#10B981" />
+                <MaterialIcons name="check-circle" size={22} color="#056047" />
               )}
               {showWrong && (
-                <MaterialIcons name="cancel" size={22} color="#EF4444" />
+                <MaterialIcons name="cancel" size={22} color="#AB2626" />
               )}
             </TouchableOpacity>
           );
@@ -128,7 +128,7 @@ export function QuizPhase({
               size={18}
               color={
                 selectedAnswer === currentQuestion.correct
-                  ? '#10B981'
+                  ? '#056047'
                   : LT.primaryContainer
               }
             />
@@ -182,28 +182,27 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: LT_SPACING.containerMargin,
     width: '100%', maxWidth: 600, alignSelf: 'center',
-    paddingTop: 16,
+    paddingTop: 24,
     paddingBottom: 24,
   },
-  centered: { flexGrow: 1, justifyContent: 'center' },
   title: { fontSize: 24, fontWeight: '700', color: DISCIPLINE.ink, lineHeight: 30 },
   questionSubtitle: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '500',
     color: LT.onSurfaceVariant,
     marginTop: 6,
     marginBottom: 18,
   },
   optionsContainer: {
-    gap: 12,
+    borderRadius: LT_RADII.lg,
+    overflow: 'hidden',
+    backgroundColor: LT.surfaceContainerLowest,
   },
   optionCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: LT.surfaceContainerLowest,
-    borderRadius: LT_RADII.lg,
-    padding: 12,
-    borderWidth: 1,
+    padding: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     borderColor: DISCIPLINE.line,
     minHeight: 52,
   },
@@ -215,7 +214,7 @@ const styles = StyleSheet.create({
     minWidth: 30,
     minHeight: 30,
     padding: 4,
-    borderRadius: LT_RADII.sm,
+    borderRadius: 32,
     backgroundColor: LT.surfaceContainerHigh,
     alignItems: 'center',
     justifyContent: 'center',
@@ -246,8 +245,8 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(16, 185, 129, 0.3)',
   },
   explainBoxLearn: {
-    backgroundColor: 'rgba(239, 68, 68, 0.08)',
-    borderColor: 'rgba(239, 68, 68, 0.3)',
+    backgroundColor: DISCIPLINE.paper,
+    borderColor: DISCIPLINE.line,
   },
   explainHeader: {
     flexDirection: 'row',
@@ -263,21 +262,21 @@ const styles = StyleSheet.create({
   },
   explainLabel: {
     flex: 1,
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: '900',
     letterSpacing: 1.2,
   },
   explainLabelCorrect: {
-    color: '#047857',
+    color: '#056047',
   },
   explainLabelLearn: {
     color: LT.primaryContainer,
   },
   explainText: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '500',
     color: LT.onSurface,
-    lineHeight: 18,
+    lineHeight: 24,
   },
   quizDepthSection: {
     marginTop: 12,
@@ -286,16 +285,16 @@ const styles = StyleSheet.create({
     borderTopColor: 'rgba(0,0,0,0.06)',
   },
   quizDepthHeader: {
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: '900',
     letterSpacing: 1.2,
     color: LT.onSurfaceVariant,
     marginBottom: 4,
   },
   quizDepthBody: {
-    fontSize: 13,
-    fontWeight: '500',
+    fontSize: 16,
+    fontWeight: '400',
     color: LT.onSurface,
-    lineHeight: 18,
+    lineHeight: 24,
   },
 });

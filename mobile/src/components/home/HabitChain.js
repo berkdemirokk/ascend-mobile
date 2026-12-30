@@ -23,12 +23,12 @@ export function HabitChain({ chainDays }) {
 }
 
 const styles = StyleSheet.create({
-  week: { marginHorizontal: LT_SPACING.containerMargin, marginBottom: 24, gap: 12 },
-  summary: { fontSize: 17, fontWeight: '600', color: DISCIPLINE.ink },
+  week: { paddingHorizontal: LT_SPACING.containerMargin, paddingVertical: 16, backgroundColor: DISCIPLINE.ink, gap: 12 },
+  summary: { fontSize: 17, fontWeight: '600', color: DISCIPLINE.onInk },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   day: { flexGrow: 1, minWidth: 32, gap: 6, alignItems: 'center' },
-  date: { fontSize: 15, fontVariant: ['tabular-nums'], color: DISCIPLINE.muted },
-  today: { fontWeight: '700', textDecorationLine: 'underline', color: DISCIPLINE.ink },
-  mark: { height: 8, width: '100%', borderRadius: 4, borderWidth: 1, borderColor: DISCIPLINE.muted },
-  active: { backgroundColor: DISCIPLINE.ink, borderColor: DISCIPLINE.ink },
+  date: { fontSize: 15, fontVariant: ['tabular-nums'], color: DISCIPLINE.onInkMuted },
+  today: { fontWeight: '700', textDecorationLine: 'underline', color: DISCIPLINE.onInk },
+  mark: { height: 8, width: '100%', borderRadius: 4, borderWidth: 1, borderColor: DISCIPLINE.onInkMuted },
+  active: { backgroundColor: DISCIPLINE.progress, borderColor: DISCIPLINE.progress },
 });
