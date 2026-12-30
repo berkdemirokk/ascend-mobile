@@ -1,0 +1,110 @@
+name: Ascend design fixture - unsigned iPhone simulator
+on:
+  push:
+    branches: ['qa/experience-dec30']
+    paths: ['.github/workflows/ascend-experience-simulator.yml']
+permissions:
+  contents: read
+concurrency:
+  group: ascend-experience-dec30-only
+  cancel-in-progress: false
+jobs:
+  render:
+    if: github.ref == 'refs/heads/qa/experience-dec30'
+    runs-on: macos-latest
+    timeout-minutes: 90
+    env:
+      SOURCE_SHA: f81785a536e018438583206ae826e520efa145f4
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_OFFLINE: '1'
+    steps:
+      - name: Checkout QA harness only
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: qa-harness
+          persist-credentials: false
+      - name: Checkout exact design source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: f81785a536e018438583206ae826e520efa145f4
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '22'
+      - name: Verify and create offline-only simulator fixture
+        run: |
+          set -euo pipefail
+          test "$(git -C candidate rev-parse HEAD)" = "$SOURCE_SHA"
+          mkdir -p "$RUNNER_TEMP/ascend-fixture"
+          {
+            printf 'source_sha=%s\nqa_workflow_sha=%s\n' "$SOURCE_SHA" "$GITHUB_SHA"
+            echo 'Evidence: actual source JSX, simulator-only synthetic state, local entry/providers, external services stubbed. Not production startup, purchase, or backend test.'
+            xcodebuild -version
+          } > "$RUNNER_TEMP/ascend-fixture/provenance.txt"
+          python3 qa-harness/qa/ascend-experience/install-fixture.py candidate
+          git -C candidate diff --name-only >> "$RUNNER_TEMP/ascend-fixture/provenance.txt"
+          git -C candidate rev-parse HEAD^{tree} >> "$RUNNER_TEMP/ascend-fixture/provenance.txt"
+      - name: Install dependencies and generate QA simulator project
+        working-directory: candidate/mobile
+        run: |
+          set -euo pipefail
+          npm ci
+          npx --no-install expo-modules-autolinking react-native-config --platform ios --json > "$RUNNER_TEMP/ascend-autolink-check.json"
+          node ../../qa-harness/qa/ascend-experience/verify-fixture.js . "$RUNNER_TEMP/ascend-autolink-check.json" | tee "$RUNNER_TEMP/ascend-fixture/offline-audit.txt"
+          npx --no-install expo prebuild --platform ios --no-install --non-interactive
+          cd ios
+          pod install
+      - name: Compile unsigned simulator only
+        working-directory: candidate/mobile
+        run: |
+          set -euo pipefail
+          project=$(find ios -maxdepth 1 -name '*.xcodeproj' -print -quit)
+          workspace=$(find ios -maxdepth 1 -name '*.xcworkspace' -print -quit)
+          test -n "$project" && test -n "$workspace"
+          scheme=$(basename "$project" .xcodeproj)
+          xcodebuild -workspace "$workspace" -scheme "$scheme" -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/ascend-derived" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build \
+            2>&1 | tee "$RUNNER_TEMP/ascend-fixture/build.log"
+      - name: Render real screen components with offline fixture data
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/ascend-fixture"
+          device=$(xcrun simctl list devices available -j | ruby -rjson -e 'j=JSON.parse(STDIN.read); d=j["devices"].values.flatten.find { |x| x["name"].start_with?("iPhone") && x["isAvailable"] }; abort "No available iPhone simulator" unless d; puts d["udid"]')
+          echo "$device" > "$out/device.txt"
+          xcrun simctl boot "$device" || test "$(xcrun simctl list devices booted -j | ruby -rjson -e 'puts JSON.parse(STDIN.read)["devices"].values.flatten.any?{|v|v["udid"]==ARGV[0] && v["state"]=="Booted"}' "$device")" = true
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl ui "$device" appearance light
+          xcrun simctl list devices booted > "$out/booted-devices.txt"
+          app=$(find "$RUNNER_TEMP/ascend-derived/Build/Products/Release-iphonesimulator" -maxdepth 1 -name '*.app' -print -quit)
+          test -n "$app"
+          bundle=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
+          test "$bundle" = 'com.ascend.growth.qa'
+          echo "$bundle" >> "$out/provenance.txt"
+          # Fail closed when excluded SDKs inadvertently remain in the generated Podfile lock.
+          if grep -E 'Google-Mobile-Ads-SDK|PurchasesHybridCommon|RevenueCat' candidate/mobile/ios/Podfile.lock; then
+            echo '::error::External advertising or purchase SDK present in QA simulator build'; exit 1
+          fi
+          xcrun simctl install "$device" "$app"
+          xcrun simctl launch "$device" "$bundle" | tee "$out/launch.txt"
+          sleep 12
+          for lang in tr en; do
+            for scene in home path lesson quiz; do
+              xcrun simctl openurl "$device" "ascend-qa://fixture/$scene/$lang"
+              sleep 5
+              xcrun simctl io "$device" screenshot "$out/${lang}-${scene}.png"
+              test -s "$out/${lang}-${scene}.png"
+            done
+          done
+          xcrun simctl spawn "$device" launchctl list > "$out/processes.txt"
+          pid=$(awk '{print $NF}' "$out/launch.txt")
+          [[ "$pid" =~ ^[0-9]+$ ]] && kill -0 "$pid"
+          xcrun simctl terminate "$device" "$bundle"
+      - name: Upload short-lived QA evidence
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ascend-experience-fixture-diagnostics
+          path: ${{ runner.temp }}/ascend-fixture
+          if-no-files-found: warn
+          retention-days: 3
