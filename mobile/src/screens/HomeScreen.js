@@ -318,7 +318,7 @@ export default function HomeScreen({ navigation }) {
       });
     }
     return out;
-  }, [lessonHistory]);
+  }, [lessonHistory, todayDateStr]);
 
   // Time-limited paywall offer. Saturday/Sunday show "weekend deal" banner
   // pushing premium — nudges high-intent users on rest days. UI-only for
@@ -635,46 +635,6 @@ export default function HomeScreen({ navigation }) {
                 <Text style={styles.journeyMeterText}>{journeyProgress.percent}%</Text>
               </View>
               <View style={styles.journeyTrack}><View style={[styles.journeyFill, { width: `${Math.min(100, journeyProgress.percent)}%` }]} /></View>
-            </View>
-            <View style={styles.missionSteps}>
-              <View
-                style={styles.missionStep}
-              >
-                <MaterialIcons
-                  name={todayCompleted ? 'check-circle' : 'play-circle-filled'}
-                  size={16}
-                  color={todayCompleted ? DISCIPLINE.progress : DISCIPLINE.onInk}
-                />
-                <Text
-                  style={[
-                    styles.missionStepText,
-                    todayCompleted && styles.missionStepTextDone,
-                  ]}
-                >
-                  {todayCompleted
-                    ? t('home.mainLessonDone', 'Ana ders bitti')
-                    : t('home.mainLessonOpen', '1. Ana ders')}
-                </Text>
-              </View>
-              <View
-                style={styles.missionStep}
-              >
-                <MaterialIcons
-                  name={dailyDeckDone ? 'check-circle' : 'auto-awesome'}
-                  size={16}
-                  color={dailyDeckDone ? DISCIPLINE.progress : DISCIPLINE.onInk}
-                />
-                <Text
-                  style={[
-                    styles.missionStepText,
-                    dailyDeckDone && styles.missionStepTextDone,
-                  ]}
-                >
-                  {dailyDeckDone
-                    ? t('home.bonusDeckDone', 'Bonus bitti')
-                    : t('home.bonusDeckOpen', '2. Bonus deste')}
-                </Text>
-              </View>
             </View>
           </View>
           <DailySummit complete={todayCompleted} />
@@ -1522,7 +1482,7 @@ const styles = StyleSheet.create({
     borderColor: DISCIPLINE.ink,
   },
   ctaCardDone: { borderColor: DISCIPLINE.progress },
-  lessonBody: { padding: 16 },
+  lessonBody: { padding: 20 },
   ctaCardHeader: {
     flexWrap: 'wrap',
     gap: 8,
@@ -1535,23 +1495,19 @@ const styles = StyleSheet.create({
   ctaPathBadge: { flexDirection: 'row', alignItems: 'center', gap: 5, maxWidth: '100%' },
   ctaPathBadgeText: { flexShrink: 1, fontSize: 13, fontWeight: '600', color: DISCIPLINE.onInkMuted },
   ctaTitle: {
-    fontSize: 24,
+    fontSize: 26,
     fontWeight: '700',
     letterSpacing: -0.35,
     color: DISCIPLINE.onInk,
     lineHeight: 30,
     marginBottom: 8,
   },
-  ctaDescription: { fontSize: 16, color: DISCIPLINE.onInkMuted, lineHeight: 24, marginBottom: 16 },
-  missionSteps: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, marginTop: 16 },
-  missionStep: { flexDirection: 'row', alignItems: 'center', gap: 5, maxWidth: '100%' },
-  missionStepText: { flexShrink: 1, fontSize: 13, fontWeight: '500', color: DISCIPLINE.onInkMuted },
-  missionStepTextDone: { color: DISCIPLINE.progress },
+  ctaDescription: { fontSize: 17, color: DISCIPLINE.onInkMuted, lineHeight: 24, marginBottom: 16 },
   returnPlan: { borderLeftWidth: 2, borderLeftColor: DISCIPLINE.progress, paddingLeft: 12, marginBottom: 16, gap: 4 },
   returnPlanTitle: { color: DISCIPLINE.onInk, fontSize: 17, fontWeight: '700', lineHeight: 24 },
   journeyMeter: { marginTop: 20, gap: 8 },
   journeyMeterLabels: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8 },
-  journeyMeterText: { fontSize: 13, fontWeight: '600', color: DISCIPLINE.onInkMuted },
+  journeyMeterText: { fontSize: 15, fontWeight: '600', color: DISCIPLINE.onInkMuted },
   journeyTrack: { height: 6, backgroundColor: DISCIPLINE.inkTrack, borderRadius: 6, overflow: 'hidden' },
   journeyFill: { height: '100%', borderRadius: 6, backgroundColor: DISCIPLINE.progress },
   ctaButton: {

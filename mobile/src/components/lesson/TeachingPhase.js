@@ -135,17 +135,17 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(253, 224, 71, 0.4)',
   },
   proTipLabel: {
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: '900',
     letterSpacing: 1.2,
     color: '#854D0E',
     marginBottom: 4,
   },
   proTipBody: {
-    fontSize: 13,
+    fontSize: 16,
     fontWeight: '500',
     color: LT.onSurface,
-    lineHeight: 18,
+    lineHeight: 23,
   },
   teachingBackLink: {
     flexDirection: 'row',
@@ -156,7 +156,8 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   teachingBackText: {
-    fontSize: 13,
+    flexShrink: 1,
+    fontSize: 16,
     fontWeight: '600',
     color: LT.onSurfaceVariant,
   },

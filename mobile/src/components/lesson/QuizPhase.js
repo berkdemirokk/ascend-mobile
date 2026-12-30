@@ -41,7 +41,7 @@ export function QuizPhase({
         {t('lesson.quizHint', 'Doğru olduğunu düşündüğün cevabı seç.')}
       </Text>
 
-      <View style={styles.optionsContainer}>
+      <View accessibilityRole="radiogroup" style={styles.optionsContainer}>
         {currentQuestion.options.map((opt, idx) => {
           const isSelected = selectedAnswer === idx || pendingAnswer === idx;
           const isCorrect = idx === currentQuestion.correct;
@@ -80,8 +80,8 @@ export function QuizPhase({
               activeOpacity={0.85}
               disabled={revealed || pendingAnswer !== null}
               accessibilityRole="radio"
-              accessibilityLabel={[letters[idx], opt, showCorrect && t('lesson.solution', 'Doğru cevap')].filter(Boolean).join(', ')}
-              accessibilityState={{ checked: isSelected, selected: isSelected, busy: pendingAnswer === idx }}
+              accessibilityLabel={[letters[idx], opt, showWrong && t('lesson.wrongAnswer', 'Bir kez daha düşün'), showCorrect && t('lesson.solution', 'Doğru cevap')].filter(Boolean).join(', ')}
+              accessibilityState={{ checked: isSelected, disabled: revealed || pendingAnswer !== null, busy: pendingAnswer === idx }}
             >
               <View style={letterBoxStyle}>
                 <Text style={[styles.optionLetter, { color: letterColor }]}>

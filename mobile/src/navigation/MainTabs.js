@@ -13,7 +13,7 @@ export function createMainTabs({ Home, Paths, Stats, Profile }) {
   return function MainTabs() {
     const { t } = useTranslation();
     const labels = {
-      Home: t('nav.home'),
+      Home: t('common.today'),
       Paths: t('nav.paths'),
       Stats: t('nav.stats'),
       Profile: t('nav.profile'),
@@ -31,7 +31,7 @@ export function createMainTabs({ Home, Paths, Stats, Profile }) {
           },
           tabBarActiveTintColor: LT.primary,
           tabBarInactiveTintColor: DISCIPLINE.muted,
-          tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
+          tabBarAllowFontScaling: true,
           tabBarIcon: ({ focused, color }) => (
             <MaterialIcons
               name={focused && route.name === 'Home' ? 'home-filled' : icons[route.name]}

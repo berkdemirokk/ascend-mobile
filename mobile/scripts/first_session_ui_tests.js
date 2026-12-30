@@ -259,7 +259,7 @@ function verifyTabs() {
   const exports = {};
   new Function('require', 'exports', code)(key => mocks[key], exports);
   const tabs = exports.createMainTabs({ Home: noop, Paths: noop, Stats: noop, Profile: noop });
-  for (const [lng, labels] of [['en', ['Home','Paths','Stats','You']], ['tr', ['Ana','Yollar','İstatistik','Sen']], ['en', ['Home','Paths','Stats','You']]]) {
+  for (const [lng, labels] of [['en', ['Today','Paths','Stats','You']], ['tr', ['Bugün','Yollar','İstatistik','Sen']], ['en', ['Today','Paths','Stats','You']]]) {
     i18n.changeLanguage(lng);
     const navigator = tabs();
     const screens = React.Children.toArray(navigator.props.children);
