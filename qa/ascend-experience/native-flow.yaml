@@ -1,0 +1,231 @@
+appId: com.ascend.growth.qa
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible:
+      id: qa-fixture-menu
+    timeout: 60000
+- tapOn:
+    id: qa-home-en
+- extendedWaitUntil:
+    visible:
+      id: home-next-lesson
+    timeout: 60000
+- assertVisible:
+    text: "^TODAY'S ONE TASK$"
+- assertVisible:
+    text: "^Use Your Phone in Grayscale for a Day$"
+- assertNotVisible:
+    id: qa-fixture-menu
+- assertNotVisible:
+    id: path-next-lesson
+- assertNotVisible:
+    text: "Open in .*"
+- assertVisible:
+    text: "^Today$"
+- assertVisible:
+    text: "^Paths$"
+- assertVisible:
+    text: "^Stats$"
+- assertVisible:
+    text: "^You$"
+- takeScreenshot: en-home
+- tapOn:
+    text: "^Paths$"
+- extendedWaitUntil:
+    visible:
+      id: path-next-lesson
+    timeout: 60000
+- assertVisible:
+    text: "^Dopamine Detox$"
+- assertVisible:
+    text: "^NEXT LESSON$"
+- assertNotVisible:
+    id: home-next-lesson
+- assertNotVisible:
+    id: qa-fixture-menu
+- assertNotVisible:
+    text: "Open in .*"
+- takeScreenshot: en-path
+- tapOn:
+    id: path-next-lesson
+- extendedWaitUntil:
+    visible:
+      text: "^THE SITUATION$"
+    timeout: 60000
+- assertVisible:
+    text: "^Use Your Phone in Grayscale for a Day$"
+- assertNotVisible:
+    id: path-next-lesson
+- assertNotVisible:
+    id: qa-fixture-menu
+- assertNotVisible:
+    text: "Open in .*"
+- takeScreenshot: en-lesson
+- tapOn:
+    text: "^Continue.*$"
+- extendedWaitUntil:
+    visible:
+      text: "^WHY IT HAPPENS$"
+    timeout: 60000
+- tapOn:
+    text: "^Continue.*$"
+- extendedWaitUntil:
+    visible:
+      text: "^THE SHIFT$"
+    timeout: 60000
+- tapOn:
+    text: "^Continue.*$"
+- extendedWaitUntil:
+    visible:
+      text: "^TRY IT NOW$"
+    timeout: 60000
+- tapOn:
+    text: "^Test yourself.*$"
+- extendedWaitUntil:
+    visible:
+      text: "^What does not change in grayscale\\?$"
+    timeout: 60000
+- assertVisible:
+    text: "^Select an answer.*$"
+- assertNotVisible:
+    id: home-next-lesson
+- assertNotVisible:
+    text: "Open in .*"
+- takeScreenshot: en-quiz
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible:
+      id: qa-fixture-menu
+    timeout: 60000
+- tapOn:
+    id: qa-home-tr
+- extendedWaitUntil:
+    visible:
+      id: home-next-lesson
+    timeout: 60000
+- assertVisible:
+    text: "^BUGÜNÜN TEK GÖREVİ$"
+- assertVisible:
+    text: "^Telefonu Bir Gün Renksiz Kullan$"
+- assertNotVisible:
+    id: qa-fixture-menu
+- assertNotVisible:
+    id: path-next-lesson
+- assertNotVisible:
+    text: "Open in .*"
+- assertVisible:
+    text: "^Bugün$"
+- assertVisible:
+    text: "^Yollar$"
+- assertVisible:
+    text: "^İstatistik$"
+- assertVisible:
+    text: "^Sen$"
+- takeScreenshot: tr-home
+- tapOn:
+    text: "^Yollar$"
+- extendedWaitUntil:
+    visible:
+      id: path-next-lesson
+    timeout: 60000
+- assertVisible:
+    text: "^Dopamin Detoksu$"
+- assertVisible:
+    text: "^SIRADAKİ DERS$"
+- assertNotVisible:
+    id: home-next-lesson
+- assertNotVisible:
+    id: qa-fixture-menu
+- assertNotVisible:
+    text: "Open in .*"
+- takeScreenshot: tr-path
+- tapOn:
+    id: path-next-lesson
+- extendedWaitUntil:
+    visible:
+      text: "^DURUM$"
+    timeout: 60000
+- assertVisible:
+    text: "^Telefonu Bir Gün Renksiz Kullan$"
+- assertNotVisible:
+    id: path-next-lesson
+- assertNotVisible:
+    id: qa-fixture-menu
+- assertNotVisible:
+    text: "Open in .*"
+- takeScreenshot: tr-lesson
+- tapOn:
+    text: "^Devam.*$"
+- extendedWaitUntil:
+    visible:
+      text: "^NEDEN OLUYOR$"
+    timeout: 60000
+- tapOn:
+    text: "^Devam.*$"
+- extendedWaitUntil:
+    visible:
+      text: "^KIRILMA NOKTASI$"
+    timeout: 60000
+- tapOn:
+    text: "^Devam.*$"
+- extendedWaitUntil:
+    visible:
+      text: "^ŞİMDİ DENE$"
+    timeout: 60000
+- tapOn:
+    text: "^Kendini test et.*$"
+- extendedWaitUntil:
+    visible:
+      text: "^Gri tonlama deneyinde ne değişmez\\?$"
+    timeout: 60000
+- assertVisible:
+    text: "^Bir cevap seç.*$"
+- assertNotVisible:
+    id: home-next-lesson
+- assertNotVisible:
+    text: "Open in .*"
+- takeScreenshot: tr-quiz
+- tapOn:
+    text: ".*Uygulamaların temel işlevleri.*"
+- tapOn:
+    text: "^Devam.*"
+- assertVisible:
+    text: "^Bu deneyden beklenen asıl sonuç ne[?]$"
+- tapOn:
+    text: ".*Hangi uygulamaların renkle çektiğini görmek.*"
+- tapOn:
+    text: "^İleri.*"
+- assertVisible:
+    text: "^Öğrendiğini uygula$"
+- tapOn:
+    text: ".*Telefonunda Renk Filtreleri.*"
+- tapOn:
+    text: ".*Görevi bitir.*"
+- extendedWaitUntil:
+    visible:
+      text: "^Bugünün kanıtı tamam$"
+    timeout: 30000
+- assertVisible:
+    text: "^2/2 doğru$"
+- waitForAnimationToEnd
+- takeScreenshot: tr-complete
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible:
+      id: qa-restored
+    timeout: 30000
+- tapOn:
+    id: qa-home-tr
+- extendedWaitUntil:
+    visible:
+      id: home-return-plan
+    timeout: 30000
+- assertVisible:
+    text: ".*Kısa Video Döngüsünü Kır.*"
+- assertVisible:
+    text: "^Yollar$"
+- takeScreenshot: tr-restored
