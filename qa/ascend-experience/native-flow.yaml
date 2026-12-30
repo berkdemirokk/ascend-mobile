@@ -1,0 +1,206 @@
+appId: com.ascend.growth.qa
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible:
+      id: qa-fixture-menu
+    timeout: 60000
+- tapOn:
+    id: qa-home-tr
+- extendedWaitUntil:
+    visible:
+      id: home-next-lesson
+    timeout: 60000
+- assertVisible:
+    text: "^BUGÜNÜN TEK GÖREVİ$"
+- assertVisible:
+    text: "^Telefonu Bir Gün Renksiz Kullan$"
+- assertNotVisible:
+    id: qa-fixture-menu
+- assertNotVisible:
+    id: path-next-lesson
+- assertNotVisible:
+    text: "Open in .*"
+- takeScreenshot: tr-home
+- tapOn:
+    id: home-next-lesson
+- extendedWaitUntil:
+    visible:
+      text: "^DURUM$"
+    timeout: 60000
+- assertVisible:
+    text: "^Telefonu Bir Gün Renksiz Kullan$"
+- assertNotVisible:
+    id: home-next-lesson
+- assertNotVisible:
+    id: qa-fixture-menu
+- assertNotVisible:
+    text: "Open in .*"
+- takeScreenshot: tr-lesson
+- tapOn:
+    text: "^Devam.*$"
+- extendedWaitUntil:
+    visible:
+      text: "^NEDEN OLUYOR$"
+    timeout: 60000
+- tapOn:
+    text: "^Devam.*$"
+- extendedWaitUntil:
+    visible:
+      text: "^KIRILMA NOKTASI$"
+    timeout: 60000
+- tapOn:
+    text: "^Devam.*$"
+- extendedWaitUntil:
+    visible:
+      text: "^ŞİMDİ DENE$"
+    timeout: 60000
+- tapOn:
+    text: "^Kendini test et.*$"
+- extendedWaitUntil:
+    visible:
+      text: "^Gri tonlama deneyinde ne değişmez\\?$"
+    timeout: 60000
+- assertVisible:
+    text: "^Bir cevap seç.*$"
+- assertNotVisible:
+    id: home-next-lesson
+- assertNotVisible:
+    text: "Open in .*"
+- takeScreenshot: tr-quiz
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible:
+      id: qa-fixture-menu
+    timeout: 60000
+- tapOn:
+    id: qa-path-tr
+- extendedWaitUntil:
+    visible:
+      id: path-next-lesson
+    timeout: 60000
+- assertVisible:
+    text: "^Dopamin Detoksu$"
+- assertVisible:
+    text: "^SIRADAKİ DERS$"
+- assertNotVisible:
+    id: home-next-lesson
+- assertNotVisible:
+    id: qa-fixture-menu
+- assertNotVisible:
+    text: "Open in .*"
+- takeScreenshot: tr-path
+- tapOn:
+    id: path-next-lesson
+- extendedWaitUntil:
+    visible:
+      text: "^DURUM$"
+    timeout: 60000
+- assertVisible:
+    text: "^Telefonu Bir Gün Renksiz Kullan$"
+- assertNotVisible:
+    id: path-next-lesson
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible:
+      id: qa-fixture-menu
+    timeout: 60000
+- tapOn:
+    id: qa-home-en
+- extendedWaitUntil:
+    visible:
+      id: home-next-lesson
+    timeout: 60000
+- assertVisible:
+    text: "^TODAY'S ONE TASK$"
+- assertVisible:
+    text: "^Use Your Phone in Grayscale for a Day$"
+- assertNotVisible:
+    id: qa-fixture-menu
+- assertNotVisible:
+    id: path-next-lesson
+- assertNotVisible:
+    text: "Open in .*"
+- takeScreenshot: en-home
+- tapOn:
+    id: home-next-lesson
+- extendedWaitUntil:
+    visible:
+      text: "^THE SITUATION$"
+    timeout: 60000
+- assertVisible:
+    text: "^Use Your Phone in Grayscale for a Day$"
+- assertNotVisible:
+    id: home-next-lesson
+- assertNotVisible:
+    id: qa-fixture-menu
+- assertNotVisible:
+    text: "Open in .*"
+- takeScreenshot: en-lesson
+- tapOn:
+    text: "^Continue.*$"
+- extendedWaitUntil:
+    visible:
+      text: "^WHY IT HAPPENS$"
+    timeout: 60000
+- tapOn:
+    text: "^Continue.*$"
+- extendedWaitUntil:
+    visible:
+      text: "^THE SHIFT$"
+    timeout: 60000
+- tapOn:
+    text: "^Continue.*$"
+- extendedWaitUntil:
+    visible:
+      text: "^TRY IT NOW$"
+    timeout: 60000
+- tapOn:
+    text: "^Test yourself.*$"
+- extendedWaitUntil:
+    visible:
+      text: "^What does not change in grayscale\\?$"
+    timeout: 60000
+- assertVisible:
+    text: "^Select an answer.*$"
+- assertNotVisible:
+    id: home-next-lesson
+- assertNotVisible:
+    text: "Open in .*"
+- takeScreenshot: en-quiz
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible:
+      id: qa-fixture-menu
+    timeout: 60000
+- tapOn:
+    id: qa-path-en
+- extendedWaitUntil:
+    visible:
+      id: path-next-lesson
+    timeout: 60000
+- assertVisible:
+    text: "^Dopamine Detox$"
+- assertVisible:
+    text: "^NEXT LESSON$"
+- assertNotVisible:
+    id: home-next-lesson
+- assertNotVisible:
+    id: qa-fixture-menu
+- assertNotVisible:
+    text: "Open in .*"
+- takeScreenshot: en-path
+- tapOn:
+    id: path-next-lesson
+- extendedWaitUntil:
+    visible:
+      text: "^THE SITUATION$"
+    timeout: 60000
+- assertVisible:
+    text: "^Use Your Phone in Grayscale for a Day$"
+- assertNotVisible:
+    id: path-next-lesson
