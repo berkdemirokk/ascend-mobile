@@ -7,108 +7,6 @@ appId: com.ascend.growth.qa
       id: qa-fixture-menu
     timeout: 60000
 - tapOn:
-    id: qa-home-tr
-- extendedWaitUntil:
-    visible:
-      id: home-next-lesson
-    timeout: 60000
-- assertVisible:
-    text: "^BUGÜNÜN TEK GÖREVİ$"
-- assertVisible:
-    text: "^Telefonu Bir Gün Renksiz Kullan$"
-- assertNotVisible:
-    id: qa-fixture-menu
-- assertNotVisible:
-    id: path-next-lesson
-- assertNotVisible:
-    text: "Open in .*"
-- takeScreenshot: tr-home
-- tapOn:
-    id: home-next-lesson
-- extendedWaitUntil:
-    visible:
-      text: "^DURUM$"
-    timeout: 60000
-- assertVisible:
-    text: "^Telefonu Bir Gün Renksiz Kullan$"
-- assertNotVisible:
-    id: home-next-lesson
-- assertNotVisible:
-    id: qa-fixture-menu
-- assertNotVisible:
-    text: "Open in .*"
-- takeScreenshot: tr-lesson
-- tapOn:
-    text: "^Devam.*$"
-- extendedWaitUntil:
-    visible:
-      text: "^NEDEN OLUYOR$"
-    timeout: 60000
-- tapOn:
-    text: "^Devam.*$"
-- extendedWaitUntil:
-    visible:
-      text: "^KIRILMA NOKTASI$"
-    timeout: 60000
-- tapOn:
-    text: "^Devam.*$"
-- extendedWaitUntil:
-    visible:
-      text: "^ŞİMDİ DENE$"
-    timeout: 60000
-- tapOn:
-    text: "^Kendini test et.*$"
-- extendedWaitUntil:
-    visible:
-      text: "^Gri tonlama deneyinde ne değişmez\\?$"
-    timeout: 60000
-- assertVisible:
-    text: "^Bir cevap seç.*$"
-- assertNotVisible:
-    id: home-next-lesson
-- assertNotVisible:
-    text: "Open in .*"
-- takeScreenshot: tr-quiz
-- launchApp:
-    stopApp: true
-- extendedWaitUntil:
-    visible:
-      id: qa-fixture-menu
-    timeout: 60000
-- tapOn:
-    id: qa-path-tr
-- extendedWaitUntil:
-    visible:
-      id: path-next-lesson
-    timeout: 60000
-- assertVisible:
-    text: "^Dopamin Detoksu$"
-- assertVisible:
-    text: "^SIRADAKİ DERS$"
-- assertNotVisible:
-    id: home-next-lesson
-- assertNotVisible:
-    id: qa-fixture-menu
-- assertNotVisible:
-    text: "Open in .*"
-- takeScreenshot: tr-path
-- tapOn:
-    id: path-next-lesson
-- extendedWaitUntil:
-    visible:
-      text: "^DURUM$"
-    timeout: 60000
-- assertVisible:
-    text: "^Telefonu Bir Gün Renksiz Kullan$"
-- assertNotVisible:
-    id: path-next-lesson
-- launchApp:
-    stopApp: true
-- extendedWaitUntil:
-    visible:
-      id: qa-fixture-menu
-    timeout: 60000
-- tapOn:
     id: qa-home-en
 - extendedWaitUntil:
     visible:
@@ -126,7 +24,24 @@ appId: com.ascend.growth.qa
     text: "Open in .*"
 - takeScreenshot: en-home
 - tapOn:
+    text: "(?i).*paths.*"
+- extendedWaitUntil:
+    visible:
+      id: path-next-lesson
+    timeout: 60000
+- assertVisible:
+    text: "^Dopamine Detox$"
+- assertVisible:
+    text: "^NEXT LESSON$"
+- assertNotVisible:
     id: home-next-lesson
+- assertNotVisible:
+    id: qa-fixture-menu
+- assertNotVisible:
+    text: "Open in .*"
+- takeScreenshot: en-path
+- tapOn:
+    id: path-next-lesson
 - extendedWaitUntil:
     visible:
       text: "^THE SITUATION$"
@@ -134,7 +49,7 @@ appId: com.ascend.growth.qa
 - assertVisible:
     text: "^Use Your Phone in Grayscale for a Day$"
 - assertNotVisible:
-    id: home-next-lesson
+    id: path-next-lesson
 - assertNotVisible:
     id: qa-fixture-menu
 - assertNotVisible:
@@ -178,29 +93,118 @@ appId: com.ascend.growth.qa
       id: qa-fixture-menu
     timeout: 60000
 - tapOn:
-    id: qa-path-en
+    id: qa-home-tr
+- extendedWaitUntil:
+    visible:
+      id: home-next-lesson
+    timeout: 60000
+- assertVisible:
+    text: "^BUGÜNÜN TEK GÖREVİ$"
+- assertVisible:
+    text: "^Telefonu Bir Gün Renksiz Kullan$"
+- assertNotVisible:
+    id: qa-fixture-menu
+- assertNotVisible:
+    id: path-next-lesson
+- assertNotVisible:
+    text: "Open in .*"
+- takeScreenshot: tr-home
+- tapOn:
+    text: "(?i).*yollar.*"
 - extendedWaitUntil:
     visible:
       id: path-next-lesson
     timeout: 60000
 - assertVisible:
-    text: "^Dopamine Detox$"
+    text: "^Dopamin Detoksu$"
 - assertVisible:
-    text: "^NEXT LESSON$"
+    text: "^SIRADAKİ DERS$"
 - assertNotVisible:
     id: home-next-lesson
 - assertNotVisible:
     id: qa-fixture-menu
 - assertNotVisible:
     text: "Open in .*"
-- takeScreenshot: en-path
+- takeScreenshot: tr-path
 - tapOn:
     id: path-next-lesson
 - extendedWaitUntil:
     visible:
-      text: "^THE SITUATION$"
+      text: "^DURUM$"
     timeout: 60000
 - assertVisible:
-    text: "^Use Your Phone in Grayscale for a Day$"
+    text: "^Telefonu Bir Gün Renksiz Kullan$"
 - assertNotVisible:
     id: path-next-lesson
+- assertNotVisible:
+    id: qa-fixture-menu
+- assertNotVisible:
+    text: "Open in .*"
+- takeScreenshot: tr-lesson
+- tapOn:
+    text: "^Devam.*$"
+- extendedWaitUntil:
+    visible:
+      text: "^NEDEN OLUYOR$"
+    timeout: 60000
+- tapOn:
+    text: "^Devam.*$"
+- extendedWaitUntil:
+    visible:
+      text: "^KIRILMA NOKTASI$"
+    timeout: 60000
+- tapOn:
+    text: "^Devam.*$"
+- extendedWaitUntil:
+    visible:
+      text: "^ŞİMDİ DENE$"
+    timeout: 60000
+- tapOn:
+    text: "^Kendini test et.*$"
+- extendedWaitUntil:
+    visible:
+      text: "^Gri tonlama deneyinde ne değişmez\\?$"
+    timeout: 60000
+- assertVisible:
+    text: "^Bir cevap seç.*$"
+- assertNotVisible:
+    id: home-next-lesson
+- assertNotVisible:
+    text: "Open in .*"
+- takeScreenshot: tr-quiz
+- tapOn:
+    text: ".*Uygulamaların temel işlevleri.*"
+- tapOn:
+    text: "^Devam.*"
+- assertVisible:
+    text: "^Bu deneyden beklenen asıl sonuç ne[?]$"
+- tapOn:
+    text: ".*Hangi uygulamaların renkle çektiğini görmek.*"
+- tapOn:
+    text: "^İleri.*"
+- assertVisible:
+    text: "^Öğrendiğini uygula$"
+- tapOn:
+    text: ".*Telefonunda Renk Filtreleri.*"
+- tapOn:
+    text: ".*Görevi bitir.*"
+- assertVisible:
+    text: "^Bugünün kanıtı tamam$"
+- assertVisible:
+    text: "^2/2 doğru$"
+- takeScreenshot: tr-complete
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible:
+      id: qa-restored
+    timeout: 30000
+- tapOn:
+    id: qa-home-tr
+- extendedWaitUntil:
+    visible:
+      id: home-return-plan
+    timeout: 30000
+- assertVisible:
+    text: ".*Kısa Video Döngüsünü Kır.*"
+- takeScreenshot: tr-restored

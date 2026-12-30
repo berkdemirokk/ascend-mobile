@@ -11,9 +11,10 @@ concurrency:
 jobs:
   render:
     if: github.repository == 'berkdemirokk/ascend-mobile' && github.ref == 'refs/heads/qa/experience-recovery-dec30'
-    runs-on: macos-latest
-    timeout-minutes: 90
+    runs-on: macos-26
+    timeout-minutes: 75
     env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
       SOURCE_SHA: 9f9ebf788e26410ea161162eda7fcef883d689b2
       EXPO_NO_TELEMETRY: '1'
       EXPO_OFFLINE: '1'
@@ -36,10 +37,15 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
           node-version: '22'
+          cache: npm
+          cache-dependency-path: candidate/mobile/package-lock.json
       - name: Validate unmodified candidate static and runtime suites
         working-directory: candidate/mobile
         run: |
           set -euo pipefail
+          test "$(uname -m)" = arm64
+          xcodebuild -version
+          xcrun simctl list runtimes available | grep iOS
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
           test -z "$(git status --porcelain)"
           mkdir -p "$RUNNER_TEMP/ascend-fixture"
@@ -76,7 +82,7 @@ jobs:
           workspace=$(find ios -maxdepth 1 -name '*.xcworkspace' -print -quit)
           test -n "$project" && test -n "$workspace"
           scheme=$(basename "$project" .xcodeproj)
-          xcodebuild -workspace "$workspace" -scheme "$scheme" -configuration Release -sdk iphonesimulator \
+          xcodebuild -workspace "$workspace" -scheme "$scheme" -configuration Release -sdk iphonesimulator ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/ascend-derived" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build \
             2>&1 | tee "$RUNNER_TEMP/ascend-fixture/build.log"
       - name: Install reviewed Maestro 2.14.0 fixture driver
@@ -134,10 +140,11 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/ascend-shots"
+          cd "$RUNNER_TEMP/ascend-shots"
           maestro --device "$QA_DEVICE" test \
             --test-output-dir "$RUNNER_TEMP/ascend-shots" \
             --debug-output "$RUNNER_TEMP/ascend-maestro-debug" \
-            qa-harness/qa/ascend-experience/native-flow.yaml < /dev/null
+            "$GITHUB_WORKSPACE/qa-harness/qa/ascend-experience/native-flow.yaml" < /dev/null
       - name: Reject missing or duplicate screenshot evidence
         id: evidence
         if: always()
@@ -147,8 +154,11 @@ jobs:
           mkdir -p "$out"
           if [ -d "$RUNNER_TEMP/ascend-shots" ]; then
             find "$RUNNER_TEMP/ascend-shots" -type f -name '*.png' | while read -r f; do
-              case "$(basename "$f")" in tr-home.png|tr-path.png|tr-lesson.png|tr-quiz.png|en-home.png|en-path.png|en-lesson.png|en-quiz.png) cp "$f" "$out/$(basename "$f")";; esac
+              case "$(basename "$f")" in tr-home.png|tr-path.png|tr-lesson.png|tr-quiz.png|en-home.png|en-path.png|en-lesson.png|en-quiz.png|tr-complete.png|tr-restored.png) cp "$f" "$out/$(basename "$f")";; esac
             done
+          fi
+          if [ '${{ steps.flow.outcome }}' = failure ] && [ -n "${QA_DEVICE:-}" ]; then
+            xcrun simctl io "$QA_DEVICE" screenshot "$out/failure.png" || true
           fi
           echo 'maestro_semantic_flow=${{ steps.flow.outcome }}' >> "$out/provenance.txt"
           test '${{ steps.flow.outcome }}' = 'success'
@@ -158,12 +168,14 @@ jobs:
               sips -g pixelWidth -g pixelHeight "$out/$lang-$scene.png" >> "$out/provenance.txt"
             done
           done
+          test -s "$out/tr-complete.png"
+          test -s "$out/tr-restored.png"
           cd "$out"
           shasum -a 256 tr-*.png en-*.png > screenshot-hashes.txt
-          test "$(wc -l < screenshot-hashes.txt | tr -d ' ')" = 8
-          test "$(awk '{print $1}' screenshot-hashes.txt | sort -u | wc -l | tr -d ' ')" = 8
+          test "$(wc -l < screenshot-hashes.txt | tr -d ' ')" = 10
+          test "$(awk '{print $1}' screenshot-hashes.txt | sort -u | wc -l | tr -d ' ')" = 10
           cat screenshot-hashes.txt >> provenance.txt
-          echo "capture_count=8; all semantic flow assertions and distinct byte hashes passed." >> provenance.txt
+          echo "capture_count=10; all semantic flow assertions and distinct byte hashes passed." >> provenance.txt
       - name: Upload short-lived fixture evidence only
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
