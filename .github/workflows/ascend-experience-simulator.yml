@@ -1,7 +1,7 @@
-name: Ascend recovery - bilingual semantic native fixture
+name: Ascend recovery - Turkish completion and cold restore
 on:
   push:
-    branches: ['qa/ascend-147-semantic-1230']
+    branches: ['qa/ascend-147-tr-finish-1230']
     paths: ['.github/workflows/ascend-experience-simulator.yml']
 permissions:
   contents: read
@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   render:
-    if: github.repository == 'berkdemirokk/ascend-mobile' && github.ref == 'refs/heads/qa/ascend-147-semantic-1230'
+    if: github.repository == 'berkdemirokk/ascend-mobile' && github.ref == 'refs/heads/qa/ascend-147-tr-finish-1230'
     runs-on: macos-26-intel
     timeout-minutes: 75
     env:
@@ -134,7 +134,7 @@ jobs:
           xcrun simctl install "$device" "$app"
           maestro --version | tee -a "$out/provenance.txt"
 
-      - name: Assert native semantic state and capture both languages
+      - name: Assert Turkish completion and cold restore; English evidence is in run 52827068189
         id: flow
         timeout-minutes: 30
         run: |
@@ -163,7 +163,7 @@ jobs:
           fi
           echo 'maestro_semantic_flow=${{ steps.flow.outcome }}' >> "$out/provenance.txt"
           test '${{ steps.flow.outcome }}' = 'success'
-          for lang in tr en; do
+          for lang in tr; do
             for scene in home path lesson practice quiz; do
               test -s "$out/$lang-$scene.png"
               sips -g pixelWidth -g pixelHeight "$out/$lang-$scene.png" >> "$out/provenance.txt"
@@ -172,16 +172,16 @@ jobs:
           test -s "$out/tr-complete.png"
           test -s "$out/tr-restored.png"
           cd "$out"
-          shasum -a 256 tr-*.png en-*.png > screenshot-hashes.txt
-          test "$(wc -l < screenshot-hashes.txt | tr -d ' ')" = 12
-          test "$(awk '{print $1}' screenshot-hashes.txt | sort -u | wc -l | tr -d ' ')" = 12
+          shasum -a 256 tr-*.png > screenshot-hashes.txt
+          test "$(wc -l < screenshot-hashes.txt | tr -d ' ')" = 7
+          test "$(awk '{print $1}' screenshot-hashes.txt | sort -u | wc -l | tr -d ' ')" = 7
           cat screenshot-hashes.txt >> provenance.txt
-          echo "capture_count=12; all semantic flow assertions and distinct byte hashes passed." >> provenance.txt
+          echo "capture_count=7; Turkish semantic flow assertions and distinct byte hashes passed." >> provenance.txt
       - name: Upload short-lived fixture evidence only
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: ascend-recovery-bilingual-fixture
+          name: ascend-recovery-turkish-fixture
           path: |
             ${{ runner.temp }}/ascend-fixture/*.png
             ${{ runner.temp }}/ascend-fixture/provenance.txt

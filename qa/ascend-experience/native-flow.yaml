@@ -7,103 +7,6 @@ appId: com.ascend.growth.qa
       id: qa-fixture-menu
     timeout: 60000
 - tapOn:
-    id: qa-home-en
-- extendedWaitUntil:
-    visible:
-      id: home-next-lesson
-    timeout: 60000
-- assertVisible:
-    text: "^TODAY'S ONE TASK$"
-- assertVisible:
-    text: "^Use Your Phone in Grayscale for a Day$"
-- assertNotVisible:
-    id: qa-fixture-menu
-- assertNotVisible:
-    id: path-next-lesson
-- assertNotVisible:
-    text: "Open in .*"
-- assertVisible:
-    text: "^Today$"
-- assertVisible:
-    text: "^Paths$"
-- assertVisible:
-    text: "^Stats$"
-- assertVisible:
-    text: "^You$"
-- takeScreenshot: en-home
-- tapOn:
-    text: "^Paths$"
-- extendedWaitUntil:
-    visible:
-      id: path-next-lesson
-    timeout: 60000
-- assertVisible:
-    text: "^Dopamine Detox$"
-- assertVisible:
-    text: "^NEXT LESSON$"
-- assertNotVisible:
-    id: home-next-lesson
-- assertNotVisible:
-    id: qa-fixture-menu
-- assertNotVisible:
-    text: "Open in .*"
-- takeScreenshot: en-path
-- tapOn:
-    id: path-next-lesson
-- extendedWaitUntil:
-    visible:
-      text: "^THE SITUATION$"
-    timeout: 60000
-- assertVisible:
-    text: "^Use Your Phone in Grayscale for a Day$"
-- assertNotVisible:
-    id: path-next-lesson
-- assertNotVisible:
-    id: qa-fixture-menu
-- assertNotVisible:
-    text: "Open in .*"
-- takeScreenshot: en-lesson
-- tapOn:
-    text: "^Continue.*$"
-- extendedWaitUntil:
-    visible:
-      text: "^WHY IT HAPPENS$"
-    timeout: 60000
-- tapOn:
-    text: "^Continue.*$"
-- extendedWaitUntil:
-    visible:
-      text: "^THE SHIFT$"
-    timeout: 60000
-- tapOn:
-    text: "^Continue.*$"
-- extendedWaitUntil:
-    visible:
-      text: "^Test yourself.*$"
-      enabled: true
-    timeout: 60000
-# Last teaching page is semantically identified by the unique quiz CTA, with a separate screenshot for label inspection.
-- takeScreenshot: en-practice
-- tapOn:
-    text: "^Test yourself.*$"
-- extendedWaitUntil:
-    visible:
-      text: "^What does not change in grayscale\\?$"
-    timeout: 60000
-- assertVisible:
-    text: "^Select an answer.*$"
-- assertNotVisible:
-    id: home-next-lesson
-- assertNotVisible:
-    text: "Open in .*"
-- takeScreenshot: en-quiz
-- launchApp:
-    stopApp: true
-- extendedWaitUntil:
-    visible:
-      id: qa-fixture-menu
-    timeout: 60000
-- tapOn:
     id: qa-home-tr
 - extendedWaitUntil:
     visible:
@@ -132,7 +35,8 @@ appId: com.ascend.growth.qa
     text: "^Yollar$"
 - extendedWaitUntil:
     visible:
-      id: path-next-lesson
+      text: "^Derse devam et(?:, Ders 8, Telefonu Bir Gün Renksiz Kullan)?$"
+      enabled: true
     timeout: 60000
 - assertVisible:
     text: "^Dopamin Detoksu$"
@@ -146,7 +50,7 @@ appId: com.ascend.growth.qa
     text: "Open in .*"
 - takeScreenshot: tr-path
 - tapOn:
-    id: path-next-lesson
+    text: "^Derse devam et(?:, Ders 8, Telefonu Bir Gün Renksiz Kullan)?$"
 - extendedWaitUntil:
     visible:
       text: "^DURUM$"
